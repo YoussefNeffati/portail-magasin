@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @portail/api --filter @portail/web dev",
-    "build": "pnpm --recursive --filter ./apps/* build",
+    "build": "pnpm --recursive --filter './apps/*' build",
     "start": "pnpm --filter @portail/api start",
     "test": "pnpm --recursive test",
     "test:e2e": "pnpm build && playwright test",
