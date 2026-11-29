@@ -18,6 +18,7 @@ export default tseslint.config(
       'test-results/**',
       'reference/**',
       'storage/**',
+      'apps/*/storage/**',
     ],
   },
   js.configs.recommended,

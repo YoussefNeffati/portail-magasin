@@ -16,8 +16,11 @@ reference/
 *.xls
 *.csv
 !**/fixtures/**/*.csv
-uploads/
-storage/
+# Fichiers téléversés en local (FILE_STORAGE_PATH) : à la racine ou dans une application
+/uploads/
+/storage/
+/apps/*/uploads/
+/apps/*/storage/
 
 # Divers
 .DS_Store

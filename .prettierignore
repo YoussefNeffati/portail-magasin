@@ -2,7 +2,8 @@ pnpm-lock.yaml
 node_modules/
 dist/
 coverage/
-storage/
+/storage/
+/apps/*/storage/
 reference/
 playwright-report/
 test-results/
