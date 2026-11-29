@@ -1,0 +1,12 @@
+// Schéma Prisma du portail. Les modèles métier arrivent à partir de la phase 1.
+// Toute évolution passe par une migration versionnée (pnpm db:migrate), jamais par une modification manuelle.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
