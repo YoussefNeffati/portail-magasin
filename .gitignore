@@ -25,3 +25,8 @@ storage/
 .vscode/
 .idea/
 apps/api/src/generated/
+
+# Rapports de tests
+playwright-report/
+test-results/
+apps/web/dev-dist/
