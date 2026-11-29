@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 10 n'exécute les scripts d'installation que des paquets listés ici.
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - esbuild
+  - prisma
+
+# @fastify/static augmente les types de `fastify` sans le déclarer en dépendance : sans cette
+# extension, pnpm (strict) l'empêche de résoudre `fastify` et `reply.sendFile` n'est pas typé.
+packageExtensions:
+  '@fastify/static':
+    peerDependencies:
+      fastify: '*'

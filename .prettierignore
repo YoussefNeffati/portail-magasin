@@ -1,0 +1,14 @@
+pnpm-lock.yaml
+node_modules/
+dist/
+coverage/
+storage/
+reference/
+playwright-report/
+test-results/
+apps/api/src/generated/
+# Documents de cadrage rédigés hors outil : mise en forme conservée telle quelle.
+CLAUDE.md
+docs/0*.md
+docs/glossaire.md
+prompts/
