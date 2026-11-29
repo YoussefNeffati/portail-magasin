@@ -14,3 +14,8 @@ packageExtensions:
   '@fastify/static':
     peerDependencies:
       fastify: '*'
+
+# Correctifs de sécurité sur des dépendances transitives figées (revoir à chaque montée de version).
+overrides:
+  # GHSA-7589-6fvf-x4pw : @prisma/config 7.10.1 fige effect@3.20.0.
+  effect: '^3.22.5'
