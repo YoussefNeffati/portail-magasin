@@ -1,0 +1,84 @@
+# 03 · Rôles, permissions et périmètre de données
+
+L'autorisation combine **un droit** (« peut qualifier une demande ») et **un périmètre** (« sur quels magasins »).
+Les deux sont vérifiés côté serveur dans `apps/api/src/policy`.
+
+## Rôles
+
+| Rôle | Périmètre de données | Remarques |
+|---|---|---|
+| `STORE` (compte magasin partagé, un par magasin) | Son magasin | Voit uniquement les dossiers de son magasin et leurs événements marqués « visibles par le magasin ». Chaque dépôt exige un nom de déclarant |
+| `HQ_HR`, `HQ_LEGAL`, `HQ_TECH`, `HQ_IT`, `HQ_FINANCE` (siège par service) | Tous les magasins, **limités à ses espaces** | Espaces par défaut : voir ci-dessous, modifiables par l'administrateur |
+| `HQ_CONSULT` | Tous les magasins, lecture seule | Espaces Technique et Informatique par défaut |
+| `MRDR` | Magasins de son MR, ou tous les MR pour un DR | Création de demandes, suivi, audits, indicateurs |
+| `DIRECTION` | Tous | Pilotage, chiffrage, organigramme |
+| `ADMIN` | Tous | Utilisateurs, droits, listes, seuils |
+
+Espaces par défaut des profils siège : RH → RH ; Juridique → Juridique et Technique ; Technique → Technique ;
+Informatique → Informatique ; Finance → Flux financier ; Consultation → Technique et Informatique.
+(À confirmer : voir `06-questions-ouvertes.md`.)
+
+## Permissions (clés)
+
+| Clé | Sens | Rôles par défaut |
+|---|---|---|
+| `di.create` | Créer une demande d'intervention | store, hq, mrdr, direction, admin |
+| `di.own` | Suivre les demandes de son magasin | store |
+| `di.view` | Voir les demandes de son service | hq, consult, admin |
+| `di.qualify` | Accepter, refuser ou demander des précisions | hq, admin |
+| `di.edit` | Compléter le dossier (prestataire, montant, devis, relances) | hq, admin |
+| `di.reassign` | Changer le service d'une demande | hq, admin |
+| `pay.1` | Validation du paiement, étape 1 | hq, admin |
+| `pay.2` | Validation du paiement, étape 2 | admin |
+| `track` | Suivi des interventions (stade uniquement) | mrdr, direction, hq, consult, admin |
+| `di.comment` | Commenter une demande | store, hq, mrdr, direction, admin |
+| `stats` | Analyses et statistiques | hq, consult, mrdr, direction, admin |
+| `inv.view` / `inv.edit` | Inventaire du matériel | view : hq, consult, mrdr, direction, admin ; edit : hq, admin |
+| `presta.edit` | Gérer les prestataires | hq, admin |
+| `org.edit` | Modifier l'organigramme | direction, admin |
+| `admin` | Administration du portail | admin |
+
+À ajouter pour les autres modules, sur le même modèle (un droit par action, pas par écran) :
+`finance.discrepancy.create`, `finance.discrepancy.view`, `finance.safefund.edit`, `finance.audit.create`,
+`finance.audit.model.edit`, `hr.sanction.create`, `hr.sanction.process`, `hr.sanction.stats`,
+`hr.inspection.declare`, `hr.inspection.view`, `legal.declare`, `legal.edit`, `legal.analytics`,
+`content.edit`, `users.manage`.
+
+Les droits par profil sont **modifiables par l'administrateur** (table `PermissionGrant`) et ont des valeurs par
+défaut fournies par migration. Le profil `admin` ne peut pas perdre le droit `admin`.
+
+## Règles de périmètre à tester
+
+1. Un utilisateur `STORE` ne lit, ne liste, ne compte et n'exporte que les données de ses magasins.
+2. Les listes, les statistiques et les exports appliquent le périmètre **dans la requête** (pas après coup).
+3. Un MR voit ses magasins ; un DR voit les magasins de ses MR.
+4. Un profil siège ne voit que ses espaces ; une URL d'un autre espace renvoie 403 côté serveur.
+5. Les pages de suivi sensibles (sanctions, visites de l'inspection du travail, déclarations juridiques,
+   analyses juridiques) ne sont **jamais** accessibles à un utilisateur `STORE`, même en forçant l'URL.
+6. Les événements « internes au siège » ne sont jamais renvoyés à un utilisateur `STORE`.
+7. Les franchises d'assurance ne sont visibles que par le siège, la direction et l'administrateur.
+8. Les accès aux données RH et juridiques sont tracés dans le journal d'audit (lecture comprise).
+9. **Cloisonnement par entité juridique** : un utilisateur ne lit, ne liste, ne compte et n'exporte que les données
+   des entités qui lui sont accordées (table `UserEntityAccess`). Le filtre est appliqué dans la requête, comme
+   le périmètre magasin. Test : un utilisateur limité à l'entité A ne voit aucune donnée de l'entité B, y compris
+   dans les statistiques, la recherche, les exports, les notifications et les listes déroulantes.
+10. **Profils transverses** : administrateur, direction, DRH et services du siège technique, informatique, juridique et
+    finance ont accès aux deux entités. Le profil siège en consultation est à confirmer (B5). Comme un compte
+    transverse expose les deux entités, la double authentification y est obligatoire.
+11. **MR et DR** appartiennent à une seule entité ; un compte magasin appartient à l'entité de son magasin. Le serveur
+    refuse de rattacher à un MR (ou à un DR) des magasins d'entités différentes, à la saisie comme à l'import.
+12. Les contenus et modèles de documents sont partagés. Les prestataires, contacts et adresses d'envoi sont
+    **propres à une entité** (hypothèse B6) sauf s'ils sont marqués « partagés » ; un utilisateur ne voit que ceux de
+    ses entités et les partagés.
+
+## Délégation de la gestion des comptes
+
+L'administrateur et le compte DRH créent et désactivent les comptes. La DRH reçoit une permission réduite
+`users.manage.limited` : créer, désactiver, renouveler un code magasin, débloquer un compte magasin ; **pas** de
+création de compte administrateur ou direction, pas de modification des droits. Toute action est tracée.
+
+## Mode « consultation d'un magasin »
+
+Un profil d'accès réservé peut choisir un magasin pour voir le portail « comme le magasin ». C'est de la lecture
+avec le périmètre de ce magasin, jamais une usurpation d'identité : l'action est tracée et n'ouvre aucune écriture
+au nom du magasin.

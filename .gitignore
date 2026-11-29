@@ -1,0 +1,26 @@
+# Dépendances et builds
+node_modules/
+dist/
+build/
+.turbo/
+coverage/
+
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+
+# Prototype de référence et toute donnée réelle : ne jamais versionner
+reference/
+*.xlsx
+*.xls
+*.csv
+!**/fixtures/**/*.csv
+uploads/
+storage/
+
+# Divers
+.DS_Store
+*.log
+.vscode/
+.idea/
