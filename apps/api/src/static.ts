@@ -17,7 +17,7 @@ export async function registerWebApp(app: FastifyInstance, webDistPath: string):
 
   await app.register(fastifyStatic, {
     root: webDistPath,
-    index: false,
+    index: 'index.html',
     wildcard: true,
     cacheControl: false,
     setHeaders(res, filePath) {

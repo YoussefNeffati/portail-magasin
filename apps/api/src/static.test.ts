@@ -35,6 +35,17 @@ describe('front servi par l’API (une seule origine)', () => {
     expect(response.body).toContain('Portail magasin');
   });
 
+  it('sert index.html à la racine', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/',
+      headers: { accept: 'text/html' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-cache');
+    expect(response.body).toContain('Portail magasin');
+  });
+
   it('met en cache longue durée les fichiers hachés', async () => {
     const response = await app.inject({ method: 'GET', url: '/assets/app-abc123.js' });
     expect(response.statusCode).toBe(200);
