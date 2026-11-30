@@ -60,15 +60,17 @@ model Store {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  legalEntity     LegalEntity           @relation(fields: [legalEntityId], references: [id])
+  legalEntity     LegalEntity            @relation(fields: [legalEntityId], references: [id])
   interventions   InterventionRequest[]
-  regionalManager Person?               @relation("StoreRegionalManager", fields: [regionalManagerId], references: [id])
-  hrOfficer       Person?               @relation("StoreHrOfficer", fields: [hrOfficerId], references: [id])
+  regionalManager Person?                @relation("StoreRegionalManager", fields: [regionalManagerId], references: [id])
+  hrOfficer       Person?                @relation("StoreHrOfficer", fields: [hrOfficerId], references: [id])
   userAccesses    UserStoreAccess[]
   equipment       Equipment[]
   discrepancies   CashDiscrepancy[]
   safeFunds       SafeFundReference[]
   financeAudits   FinanceAudit[]
+  sanctions       DisciplinaryRequest[]
+  inspections     LaborInspectionVisit[]
 
   @@index([legalEntityId])
   @@index([regionalManagerId])
@@ -880,6 +882,162 @@ model AuditActionPlan {
 model NumberCounter {
   key   String @id
   value Int
+}
+
+// ─── RH (phase 5) : données sensibles, accès les plus restreints ─────────────────────────────────
+
+enum SanctionStatus {
+  NEW
+  HR_ANALYSIS
+  INFO_REQUESTED
+  CONVOCATION_SENT
+  INTERVIEW_DONE
+  SANCTION_NOTIFIED
+  CLOSED_NO_ACTION
+}
+
+enum SanctionDecision {
+  REMINDER
+  WARNING
+  SUSPENSION
+  OTHER
+}
+
+/// Demande de sanction. Salarié concerné : strict minimum (docs/05, E1). Anonymisée à l'expiration.
+model DisciplinaryRequest {
+  id                  String            @id @default(uuid()) @db.Uuid
+  number              String            @unique
+  storeId             String            @db.Uuid
+  createdById         String            @db.Uuid
+  declarantName       String?
+  declarantRole       String?
+  viaSharedAccount    Boolean           @default(false)
+  employeeFirstName   String
+  employeeLastName    String
+  employeeJobTitle    String
+  employeeNumber      String?
+  misconductCodes     String[]
+  factsDate           DateTime          @db.Date
+  findingDate         DateTime          @db.Date
+  amountCents         Int?
+  description         String?
+  seriousMisconduct   Boolean           @default(false)
+  status              SanctionStatus    @default(NEW)
+  decision            SanctionDecision?
+  decisionDetail      String?
+  convocationDate     DateTime?         @db.Date
+  interviewDate       DateTime?         @db.Date
+  interviewCompanion  String?
+  interviewSummary    String?
+  proposedSanction    String?
+  notifiedAt          DateTime?         @db.Date
+  closureReason       String?
+  closedAt            DateTime?
+  sourceDiscrepancyId String?           @db.Uuid
+  anonymizedAt        DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  store       Store                    @relation(fields: [storeId], references: [id])
+  events      DisciplinaryEvent[]
+  attachments DisciplinaryAttachment[]
+  alerts      DisciplinaryAlert[]
+
+  @@index([storeId, status, createdAt])
+  @@index([status, closedAt])
+}
+
+/// Chronologie : visible du magasin ou interne RH (servis par deux routes distinctes).
+model DisciplinaryEvent {
+  id               String          @id @default(uuid()) @db.Uuid
+  requestId        String          @db.Uuid
+  type             String
+  status           SanctionStatus?
+  authorId         String?         @db.Uuid
+  authorLabel      String
+  declarantName    String?
+  declarantRole    String?
+  viaSharedAccount Boolean         @default(false)
+  text             String?
+  visibleToStore   Boolean
+  createdAt        DateTime        @default(now())
+
+  request DisciplinaryRequest @relation(fields: [requestId], references: [id])
+
+  @@index([requestId, visibleToStore, createdAt])
+}
+
+model DisciplinaryAttachment {
+  id           String     @id @default(uuid()) @db.Uuid
+  requestId    String     @db.Uuid
+  storageKey   String     @unique
+  fileName     String
+  contentType  String
+  size         Int
+  sha256       String
+  scanStatus   ScanStatus
+  uploadedById String     @db.Uuid
+  createdAt    DateTime   @default(now())
+
+  request DisciplinaryRequest @relation(fields: [requestId], references: [id])
+
+  @@index([requestId])
+}
+
+/// Alerte de délai envoyée (une seule fois par dossier et par règle).
+model DisciplinaryAlert {
+  id        String   @id @default(uuid()) @db.Uuid
+  requestId String   @db.Uuid
+  ruleId    String
+  sentAt    DateTime @default(now())
+
+  request DisciplinaryRequest @relation(fields: [requestId], references: [id])
+
+  @@unique([requestId, ruleId])
+}
+
+enum InspectionStatus {
+  DECLARED
+  IN_FOLLOW_UP
+  CLOSED
+}
+
+model LaborInspectionVisit {
+  id               String           @id @default(uuid()) @db.Uuid
+  number           String           @unique
+  storeId          String           @db.Uuid
+  visitDate        DateTime         @db.Date
+  visitTime        String
+  inspectorName    String
+  comment          String
+  createdById      String           @db.Uuid
+  declarantName    String?
+  declarantRole    String?
+  viaSharedAccount Boolean          @default(false)
+  status           InspectionStatus @default(DECLARED)
+  closedAt         DateTime?
+  anonymizedAt     DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  store     Store                @relation(fields: [storeId], references: [id])
+  followUps InspectionFollowUp[]
+
+  @@index([storeId, visitDate])
+}
+
+model InspectionFollowUp {
+  id        String           @id @default(uuid()) @db.Uuid
+  visitId   String           @db.Uuid
+  status    InspectionStatus
+  text      String
+  authorId  String           @db.Uuid
+  author    String
+  createdAt DateTime         @default(now())
+
+  visit LaborInspectionVisit @relation(fields: [visitId], references: [id])
+
+  @@index([visitId])
 }
 
 // ─── Transverses ────────────────────────────────────────────────────────────────────────────────
