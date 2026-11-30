@@ -191,7 +191,15 @@ export function AppRoutes() {
           path="referentiels/import"
           element={
             <RequireAuth>
-              <RequirePermission permissions={['admin', 'org.edit', 'presta.edit', 'inv.edit']}>
+              <RequirePermission
+                permissions={[
+                  'admin',
+                  'org.edit',
+                  'presta.edit',
+                  'inv.edit',
+                  'finance.safefund.edit',
+                ]}
+              >
                 <ImportPage />
               </RequirePermission>
             </RequireAuth>

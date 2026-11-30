@@ -208,6 +208,7 @@ enum ImportKind {
   PEOPLE
   PROVIDERS
   EQUIPMENT
+  SAFE_FUNDS
 }
 
 enum ImportStatus {

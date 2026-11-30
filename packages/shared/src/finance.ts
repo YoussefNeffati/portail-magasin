@@ -181,11 +181,19 @@ export const sanctionPrefillSchema = z.object({
 export type SanctionPrefill = z.infer<typeof sanctionPrefillSchema>;
 
 export const discrepancySettingsSchema = z.object({
-  /** Destinataires du service Flux financier, par entité juridique (F2). */
-  recipients: z.array(z.object({ legalEntityId: z.uuid(), emails: z.array(z.email()).max(10) })),
+  /** Par entité juridique (F2) : destinataires du service Flux financier et boîte d'envoi. */
+  entities: z.array(
+    z.object({
+      legalEntityId: z.uuid(),
+      recipients: z.array(z.email()).max(10),
+      /** Boîte d'envoi ; vide : l'adresse sans réponse. */
+      sender: z.email().nullable(),
+    }),
+  ),
   /** Copie au MR et au DR du magasin (adresses de l'organigramme). */
   copyRegionalManagers: z.boolean(),
 });
+export type DiscrepancySettings = z.infer<typeof discrepancySettingsSchema>;
 
 // ─── Fonds de coffre ────────────────────────────────────────────────────────────────────────────
 
@@ -633,3 +641,10 @@ export const auditSettingsSchema = z.object({
   storeSeesActionPlans: z.boolean(),
 });
 export type AuditSettings = z.infer<typeof auditSettingsSchema>;
+
+/** Paramètres du flux financier (administrateur). */
+export const financeSettingsSchema = z.object({
+  discrepancy: discrepancySettingsSchema,
+  audit: auditSettingsSchema,
+});
+export type FinanceSettings = z.infer<typeof financeSettingsSchema>;

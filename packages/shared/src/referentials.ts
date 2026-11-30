@@ -280,7 +280,7 @@ export const equipmentListQuerySchema = z.object({
 
 // ─── Import / export ────────────────────────────────────────────────────────────────────────────
 
-export const IMPORT_KINDS = ['stores', 'people', 'providers', 'equipment'] as const;
+export const IMPORT_KINDS = ['stores', 'people', 'providers', 'equipment', 'safe-funds'] as const;
 export const importKindSchema = z.enum(IMPORT_KINDS);
 export type ImportKindKey = z.infer<typeof importKindSchema>;
 export const IMPORT_KIND_LABELS: Readonly<Record<ImportKindKey, string>> = {
@@ -288,6 +288,7 @@ export const IMPORT_KIND_LABELS: Readonly<Record<ImportKindKey, string>> = {
   people: 'Organigramme',
   providers: 'Prestataires',
   equipment: 'Inventaire du matériel',
+  'safe-funds': 'Fonds de coffre (montants de référence)',
 };
 
 export const importRowSchema = z.object({

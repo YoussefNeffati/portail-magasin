@@ -1,4 +1,5 @@
 import {
+  parseEurosToCents,
   BANNER_LABELS,
   EQUIPMENT_CONDITION_LABELS,
   PERSON_ROLE_LABELS,
@@ -1069,15 +1070,159 @@ export const equipmentImportSpec: ImportSpec<EquipmentRowData> = {
   },
 };
 
+// ─── Fonds de coffre : montants de référence (phase 4) ──────────────────────────────────────────
+
+export const SAFE_FUND_COLUMNS = {
+  gescode: 'Gescode',
+  year: 'Année',
+  reference: 'Montant de référence (€)',
+} as const;
+
+interface SafeFundRowData {
+  existingId: string | null;
+  values: { storeId: string; year: number; referenceCents: number };
+}
+
+export const safeFundImportSpec: ImportSpec<SafeFundRowData> = {
+  kind: 'safe-funds',
+  permission: 'finance.safefund.edit',
+  sheetName: 'Fonds de coffre',
+  columns: [
+    {
+      header: SAFE_FUND_COLUMNS.gescode,
+      required: true,
+      example: '900001',
+      rule: 'Gescode d’un magasin de votre périmètre.',
+      width: 12,
+    },
+    {
+      header: SAFE_FUND_COLUMNS.year,
+      required: true,
+      example: '2026',
+      rule: 'Année sur 4 chiffres ; une année archivée ne peut plus être modifiée.',
+      width: 10,
+    },
+    {
+      header: SAFE_FUND_COLUMNS.reference,
+      required: true,
+      example: '1500,00',
+      rule: 'Montant positif en euros, deux décimales au plus (jamais arrondi en silence).',
+      width: 22,
+    },
+  ],
+
+  async analyze(rows, context) {
+    const { principal } = context;
+    const gescodes = rows.map((row) => row.cells[SAFE_FUND_COLUMNS.gescode]?.trim() ?? '');
+    const stores = await context.db.store.findMany({
+      where: {
+        gescode: { in: gescodes },
+        legalEntityId: { in: [...principal.legalEntityIds] },
+        ...(principal.storeIds === 'ALL' ? {} : { id: { in: [...principal.storeIds] } }),
+      },
+      select: { id: true, gescode: true, legalEntityId: true },
+    });
+    const storeByCode = new Map(stores.map((store) => [store.gescode, store]));
+    const analyzed: AnalyzedRow<SafeFundRowData>[] = [];
+    const keys: (string | null)[] = [];
+    for (const row of rows) {
+      const reader = new RowReader(row);
+      const gescode = reader.text(SAFE_FUND_COLUMNS.gescode, { required: true, max: 10 });
+      const store = gescode ? storeByCode.get(gescode) : undefined;
+      if (
+        gescode &&
+        (!store ||
+          !can(principal, 'finance.safefund.edit', {
+            storeId: store.id,
+            legalEntityId: store.legalEntityId,
+            space: 'FINANCE',
+          }))
+      ) {
+        reader.errors.push({
+          column: SAFE_FUND_COLUMNS.gescode,
+          message: `Magasin ${gescode} inconnu ou hors de votre périmètre.`,
+        });
+      }
+      const yearText = reader.text(SAFE_FUND_COLUMNS.year, { required: true, max: 4 });
+      const year = yearText && /^\d{4}$/.test(yearText) ? Number(yearText) : null;
+      if (yearText && (year === null || year < 2000 || year > 2100))
+        reader.errors.push({
+          column: SAFE_FUND_COLUMNS.year,
+          message: `Année invalide « ${yearText} ».`,
+        });
+      const amountText = reader.text(SAFE_FUND_COLUMNS.reference, { required: true, max: 20 });
+      const cents = amountText === null ? null : parseEurosToCents(amountText);
+      if (amountText !== null && (cents === undefined || cents === null || cents < 0))
+        reader.errors.push({
+          column: SAFE_FUND_COLUMNS.reference,
+          message: `Montant invalide « ${amountText} » (positif, deux décimales au plus).`,
+        });
+      const existing =
+        store && year
+          ? await context.db.safeFundReference.findUnique({
+              where: { storeId_year: { storeId: store.id, year } },
+              select: { id: true, archivedAt: true },
+            })
+          : null;
+      if (existing?.archivedAt)
+        reader.errors.push({
+          column: SAFE_FUND_COLUMNS.year,
+          message: `L’année ${String(year)} est archivée pour ce magasin.`,
+        });
+      keys.push(store && year ? `${store.id}|${String(year)}` : null);
+      analyzed.push({
+        line: row.line,
+        label: [gescode, yearText].filter(Boolean).join(' – ') || `Ligne ${String(row.line)}`,
+        action: existing ? 'update' : 'create',
+        errors: reader.errors,
+        ...(reader.errors.length === 0 && store && year && typeof cents === 'number'
+          ? {
+              data: {
+                existingId: existing?.id ?? null,
+                values: { storeId: store.id, year, referenceCents: cents },
+              },
+            }
+          : {}),
+      });
+    }
+    duplicateCheck(
+      analyzed,
+      (index) => keys[index] ?? null,
+      SAFE_FUND_COLUMNS.year,
+      'Magasin et année',
+    );
+    return analyzed;
+  },
+
+  async apply(rows, { db, principal }) {
+    const created: { type: string; id: string; after: unknown }[] = [];
+    const updated: { type: string; id: string; after: unknown }[] = [];
+    for (const row of rows) {
+      if (!row.data) continue;
+      const { existingId, values } = row.data;
+      const item = existingId
+        ? await db.safeFundReference.update({
+            where: { id: existingId },
+            data: { referenceCents: values.referenceCents, updatedById: principal.userId },
+          })
+        : await db.safeFundReference.create({ data: { ...values, updatedById: principal.userId } });
+      (existingId ? updated : created).push({ type: 'safe-fund', id: item.id, after: values });
+    }
+    return { created, updated };
+  },
+};
+
 export type AnyImportSpec =
   | ImportSpec<StoreRowData>
   | ImportSpec<PersonRowData>
   | ImportSpec<ProviderRowData>
-  | ImportSpec<EquipmentRowData>;
+  | ImportSpec<EquipmentRowData>
+  | ImportSpec<SafeFundRowData>;
 
 export const IMPORT_SPECS: Readonly<Record<ImportKindKey, AnyImportSpec>> = {
   stores: storeImportSpec,
   people: peopleImportSpec,
   providers: providerImportSpec,
   equipment: equipmentImportSpec,
+  'safe-funds': safeFundImportSpec,
 };

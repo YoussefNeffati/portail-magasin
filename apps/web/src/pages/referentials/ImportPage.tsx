@@ -19,6 +19,7 @@ const PERMISSION_OF: Readonly<Record<ImportKindKey, Permission>> = {
   people: 'org.edit',
   providers: 'presta.edit',
   equipment: 'inv.edit',
+  'safe-funds': 'finance.safefund.edit',
 };
 
 /**

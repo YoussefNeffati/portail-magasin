@@ -11,6 +11,8 @@ import {
 import type { Adapters } from './adapters/index.js';
 import type { AppConfig } from './config/env.js';
 import { auditRoutes } from './audit/routes.js';
+import { FinanceAuditService } from './finance/audits.js';
+import { financeRoutes } from './finance/routes.js';
 import { InterventionService } from './interventions/intervention-service.js';
 import { interventionRoutes } from './interventions/routes.js';
 import { WorkOrderService } from './interventions/work-orders.js';
@@ -50,6 +52,7 @@ declare module 'fastify' {
     /** Routes et déclarations d'accès, figées au démarrage (tests de contrat et de périmètre). */
     routeRegistry: RegisteredRoute[];
     interventions: InterventionService;
+    financeAudits: FinanceAuditService;
   }
 }
 
@@ -140,6 +143,9 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     }),
     { services },
   );
+  const financeAudits = new FinanceAuditService(services);
+  app.decorate('financeAudits', financeAudits);
+  await app.register(financeRoutes({ audits: financeAudits }), { services });
   await app.register(userAdminRoutes, { services });
   await app.register(auditRoutes, { services });
   deps.extraRoutes?.(app, services);

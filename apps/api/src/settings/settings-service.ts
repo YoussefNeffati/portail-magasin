@@ -1,5 +1,7 @@
 import {
+  auditSettingsSchema,
   interventionSettingsSchema,
+  type AuditSettings,
   type InterventionService,
   type InterventionSettings,
 } from '@portail/shared';
@@ -26,6 +28,19 @@ const SERVICE_SENDER = { TECHNICAL: 'technical', IT: 'it', LEGAL_COOWNERSHIP: 'l
 
 export function mailboxKey(service: InterventionService, legalEntityId: string): string {
   return `mail.mailbox.${SERVICE_SENDER[service]}@${legalEntityId}`;
+}
+
+const AUDIT_DEFAULTS: AuditSettings = {
+  thresholds: { satisfactoryMinBp: 9_000, toImproveMinBp: 7_000 },
+  storeSeesActionPlans: false,
+};
+
+export function financeMailboxKey(legalEntityId: string): string {
+  return `mail.mailbox.finance@${legalEntityId}`;
+}
+
+export function financeRecipientsKey(legalEntityId: string): string {
+  return `finance.discrepancy.recipients@${legalEntityId}`;
 }
 
 /** Paramètres en base (docs/01, « configuration en base, pas en dur »), éditables par l'administrateur. */
@@ -66,14 +81,23 @@ export class SettingsService {
    * défaut null (l'adaptateur de mail choisit alors son expéditeur par défaut).
    */
   async mailbox(service: InterventionService, legalEntityId: string): Promise<string | null> {
+    return this.senderAddress(mailboxKey(service, legalEntityId));
+  }
+
+  /** Boîte d'envoi du service Flux financier pour une entité (F2), à défaut l'adresse sans réponse. */
+  async financeMailbox(legalEntityId: string): Promise<string | null> {
+    return this.senderAddress(financeMailboxKey(legalEntityId));
+  }
+
+  private async senderAddress(key: string): Promise<string | null> {
     const rows = await this.prisma.setting.findMany({
-      where: { key: { in: [mailboxKey(service, legalEntityId), 'mail.noReply'] } },
+      where: { key: { in: [key, 'mail.noReply'] } },
     });
     const value = (key: string) => {
       const found = rows.find((row) => row.key === key)?.value;
       return typeof found === 'string' && found ? found : null;
     };
-    return value(mailboxKey(service, legalEntityId)) ?? value('mail.noReply');
+    return value(key) ?? value('mail.noReply');
   }
 
   async allMailboxes(): Promise<{ key: string; value: string | null }[]> {
@@ -90,5 +114,44 @@ export class SettingsService {
       create: { key, value: value as Prisma.InputJsonValue, updatedById: userId },
       update: { value: value as Prisma.InputJsonValue, updatedById: userId },
     });
+  }
+
+  async getJson(key: string, db: Db = this.prisma): Promise<unknown> {
+    return (await db.setting.findUnique({ where: { key } }))?.value ?? null;
+  }
+
+  async setJson(key: string, value: unknown, userId: string, db: Db = this.prisma): Promise<void> {
+    const json = value as Prisma.InputJsonValue;
+    await db.setting.upsert({
+      where: { key },
+      create: { key, value: json, updatedById: userId },
+      update: { value: json, updatedById: userId },
+    });
+  }
+
+  /** Destinataires « Flux financier » d'une entité, et copie MR/DR (F2, D1). */
+  async discrepancyRouting(
+    legalEntityId: string,
+    db: Db = this.prisma,
+  ): Promise<{ recipients: string[]; copyRegionalManagers: boolean }> {
+    const [recipients, copy] = await Promise.all([
+      this.getJson(financeRecipientsKey(legalEntityId), db),
+      this.getJson('finance.discrepancy.copyRegionalManagers', db),
+    ]);
+    return {
+      recipients: Array.isArray(recipients)
+        ? recipients.filter((item): item is string => typeof item === 'string' && item !== '')
+        : [],
+      copyRegionalManagers: copy !== false,
+    };
+  }
+
+  async auditSettings(db: Db = this.prisma): Promise<AuditSettings> {
+    const [thresholds, storeSeesActionPlans] = await Promise.all([
+      this.getJson('finance.audit.thresholds', db),
+      this.getJson('finance.audit.storeSeesActionPlans', db),
+    ]);
+    const parsed = auditSettingsSchema.safeParse({ thresholds, storeSeesActionPlans });
+    return parsed.success ? parsed.data : AUDIT_DEFAULTS;
   }
 }
