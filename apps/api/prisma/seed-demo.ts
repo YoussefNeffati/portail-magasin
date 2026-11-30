@@ -1,8 +1,9 @@
 /**
- * Données de démonstration : uniquement fictives (CLAUDE.md, docs/05). Idempotent : un compte
- * existant n'est pas modifié. Aucun mot de passe en dur : SEED_DEMO_PASSWORD (12 caractères
- * minimum) ou, à défaut, un mot de passe aléatoire affiché une seule fois. Les codes des comptes
- * magasin créés sont affichés une seule fois.
+ * Données de démonstration : uniquement fictives (CLAUDE.md, docs/05). Noms, adresses, e-mails
+ * (domaine example.test) et téléphones sont inventés. Idempotent : ce qui existe déjà n'est pas
+ * modifié. Aucun mot de passe en dur : SEED_DEMO_PASSWORD (12 caractères minimum) ou, à défaut,
+ * un mot de passe aléatoire affiché une seule fois. Les codes des comptes magasin créés sont
+ * affichés une seule fois.
  */
 import type { Role } from '@portail/shared';
 import { randomCode } from '../src/auth/crypto.js';
@@ -34,105 +35,309 @@ if (providedPassword && passwordPolicyIssues(providedPassword).length > 0) {
 const demoPassword = providedPassword ?? `demo-${randomCode(20).toLowerCase()}`;
 const passwordHash = await hashSecret(demoPassword);
 
-const entities = await Promise.all(
-  [
-    { code: 'DEMO-A', name: 'Entité démo A' },
-    { code: 'DEMO-B', name: 'Entité démo B' },
-  ].map((entity) =>
-    prisma.legalEntity.upsert({ where: { code: entity.code }, create: entity, update: {} }),
-  ),
-);
-const [entityA, entityB] = entities as [(typeof entities)[number], (typeof entities)[number]];
+out('Données de démonstration (fictives)');
 
+// ─── Entités ────────────────────────────────────────────────────────────────────────────────────
+const entityA = await prisma.legalEntity.upsert({
+  where: { code: 'DEMO-A' },
+  create: { code: 'DEMO-A', name: 'Entité démo A' },
+  update: {},
+});
+const entityB = await prisma.legalEntity.upsert({
+  where: { code: 'DEMO-B' },
+  create: { code: 'DEMO-B', name: 'Entité démo B' },
+  update: {},
+});
+
+// ─── Organigramme : 1 DR (entité B), 3 MR, 2 chargés RH ─────────────────────────────────────────
+async function person(data: {
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: 'REGIONAL_MANAGER' | 'REGIONAL_DIRECTOR' | 'HR_OFFICER' | 'HEADQUARTERS';
+  legalEntityId: string | null;
+  banner?: 'FRANPRIX' | 'MONOP';
+  managerId?: string;
+  phone: string;
+}) {
+  return prisma.person.upsert({ where: { email: data.email }, create: data, update: {} });
+}
+
+const dr = await person({
+  email: 'dr.est@example.test',
+  firstName: 'Diane',
+  lastName: 'Exemple',
+  role: 'REGIONAL_DIRECTOR',
+  legalEntityId: entityB.id,
+  banner: 'MONOP',
+  phone: '01 00 00 01 01',
+});
+const mrNord = await person({
+  email: 'mr.nord@example.test',
+  firstName: 'Marc',
+  lastName: 'Fictif',
+  role: 'REGIONAL_MANAGER',
+  legalEntityId: entityA.id,
+  banner: 'FRANPRIX',
+  phone: '06 00 00 01 01',
+});
+const mrSud = await person({
+  email: 'mr.sud@example.test',
+  firstName: 'Myriam',
+  lastName: 'Imaginaire',
+  role: 'REGIONAL_MANAGER',
+  legalEntityId: entityA.id,
+  banner: 'FRANPRIX',
+  phone: '06 00 00 01 02',
+});
+const mrEst = await person({
+  email: 'mr.est@example.test',
+  firstName: 'Mehdi',
+  lastName: 'Inventé',
+  role: 'REGIONAL_MANAGER',
+  legalEntityId: entityB.id,
+  banner: 'MONOP',
+  managerId: dr.id,
+  phone: '06 00 00 01 03',
+});
+const rhA = await person({
+  email: 'rh.a@example.test',
+  firstName: 'Rose',
+  lastName: 'Démo',
+  role: 'HR_OFFICER',
+  legalEntityId: entityA.id,
+  phone: '01 00 00 02 01',
+});
+const rhB = await person({
+  email: 'rh.b@example.test',
+  firstName: 'Romain',
+  lastName: 'Démo',
+  role: 'HR_OFFICER',
+  legalEntityId: entityB.id,
+  phone: '01 00 00 02 02',
+});
+out('  organigramme : 1 DR, 3 MR, 2 chargés RH');
+
+// ─── 12 magasins : 7 Franprix (entité A, sans DR : question A7), 5 Monop' (entité B) ────────────
 const storeSeeds = [
-  {
-    gescode: '900001',
-    name: 'Magasin démo 1',
+  ...Array.from({ length: 7 }, (_, index) => ({
+    gescode: String(900001 + index),
+    name: `Franprix démo ${String(index + 1)}`,
     banner: 'FRANPRIX' as const,
     legalEntityId: entityA.id,
-  },
-  {
-    gescode: '900002',
-    name: 'Magasin démo 2',
-    banner: 'FRANPRIX' as const,
-    legalEntityId: entityA.id,
-  },
-  {
-    gescode: '900101',
-    name: 'Magasin démo 3',
+    regionalManagerId: index < 4 ? mrNord.id : mrSud.id,
+    hrOfficerId: rhA.id,
+  })),
+  ...Array.from({ length: 5 }, (_, index) => ({
+    gescode: String(900101 + index),
+    name: `Monop’ démo ${String(index + 1)}`,
     banner: 'MONOP' as const,
     legalEntityId: entityB.id,
+    regionalManagerId: mrEst.id,
+    hrOfficerId: rhB.id,
+  })),
+];
+const stores = [];
+for (const [index, seed] of storeSeeds.entries()) {
+  stores.push(
+    await prisma.store.upsert({
+      where: { gescode: seed.gescode },
+      create: {
+        ...seed,
+        addressLine: `${String(index + 1)} rue de l’Exemple`,
+        postalCode: '75000',
+        city: 'Ville fictive',
+        phone: `01 00 00 10 ${String(index + 10)}`,
+        email: `magasin.${seed.gescode}@example.test`,
+        openingHours: 'Lundi au samedi 8 h – 21 h ; dimanche 9 h – 13 h',
+        mutualInsuranceScheme: 'Régime fictif',
+        collectiveAgreement: 'Convention fictive',
+      },
+      update: {},
+    }),
+  );
+}
+out(`  magasins : ${String(stores.length)} (deux enseignes)`);
+
+// ─── 8 prestataires (B6 : propres à une entité, ou partagés) ────────────────────────────────────
+const providerSeeds = [
+  {
+    name: 'Froid Démo Services',
+    service: 'TECHNICAL' as const,
+    specialties: ['Froid commercial'],
+    legalEntityId: null,
+  },
+  {
+    name: 'Électricité Fictive',
+    service: 'TECHNICAL' as const,
+    specialties: ['Électricité', 'Éclairage'],
+    legalEntityId: entityA.id,
+  },
+  {
+    name: 'Portes Exemple',
+    service: 'TECHNICAL' as const,
+    specialties: ['Porte automatique', 'Rideau'],
+    legalEntityId: entityB.id,
+  },
+  {
+    name: 'Plomberie Imaginaire',
+    service: 'TECHNICAL' as const,
+    specialties: ['Plomberie'],
+    legalEntityId: null,
+  },
+  {
+    name: 'Sécurité Démo',
+    service: 'TECHNICAL' as const,
+    specialties: ['Vidéosurveillance', 'Alarme'],
+    legalEntityId: entityA.id,
+  },
+  {
+    name: 'Caisses Fictives',
+    service: 'IT' as const,
+    specialties: ['Caisse', 'Encaissement'],
+    legalEntityId: null,
+  },
+  {
+    name: 'Réseau Exemple',
+    service: 'IT' as const,
+    specialties: ['Réseau', 'Wi-Fi'],
+    legalEntityId: entityB.id,
+  },
+  {
+    name: 'Postes Démo',
+    service: 'IT' as const,
+    specialties: ['Poste', 'Imprimante'],
+    legalEntityId: entityA.id,
   },
 ];
-const stores = await Promise.all(
-  storeSeeds.map((store) =>
-    prisma.store.upsert({ where: { gescode: store.gescode }, create: store, update: {} }),
-  ),
-);
+for (const [index, seed] of providerSeeds.entries()) {
+  if (await prisma.provider.findFirst({ where: { name: seed.name } })) continue;
+  const slug = seed.name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z]+/g, '-');
+  await prisma.provider.create({
+    data: {
+      ...seed,
+      phone: `01 00 00 20 ${String(index + 10)}`,
+      contacts: {
+        create: [
+          {
+            name: `Contact ${seed.name}`,
+            role: 'Responsable fictif',
+            email: `contact@${slug}.example.test`,
+            phone: `06 00 00 20 ${String(index + 10)}`,
+          },
+        ],
+      },
+      dispatchEmails: {
+        create: [{ email: `bons@${slug}.example.test`, legalEntityId: seed.legalEntityId }],
+      },
+    },
+  });
+}
+out(`  prestataires : ${String(providerSeeds.length)}`);
 
-interface PersonSeed {
+// ─── Inventaire : quelques matériels par magasin ────────────────────────────────────────────────
+if (
+  (await prisma.equipment.count({
+    where: { storeId: { in: stores.map((store) => store.id) } },
+  })) === 0
+) {
+  await prisma.equipment.createMany({
+    data: stores.flatMap((store, index) => [
+      {
+        storeId: store.id,
+        type: 'Meuble froid',
+        brand: 'Marque fictive',
+        serialNumber: `DEMO-F-${store.gescode}`,
+        location: 'Surface de vente',
+        installedAt: new Date('2023-03-01'),
+      },
+      {
+        storeId: store.id,
+        type: 'Caisse',
+        brand: 'Marque fictive',
+        serialNumber: `DEMO-C-${store.gescode}`,
+        condition: index % 5 === 0 ? ('FAULTY' as const) : ('IN_SERVICE' as const),
+        location: 'Ligne de caisses',
+      },
+    ]),
+  });
+  out(`  inventaire : ${String(stores.length * 2)} matériels`);
+}
+
+// ─── Comptes personnels ─────────────────────────────────────────────────────────────────────────
+interface AccountSeed {
   email: string;
   firstName: string;
   role: Role;
   entities: string[];
-  stores?: string[];
+  personId?: string;
   personal?: string[];
 }
-const people: PersonSeed[] = [
+const accounts: AccountSeed[] = [
   {
-    email: 'admin@demo.example',
+    email: 'admin@example.test',
     firstName: 'Admin',
     role: 'ADMIN',
     entities: [entityA.id, entityB.id],
   },
   {
-    email: 'drh@demo.example',
+    email: 'drh@example.test',
     firstName: 'DRH',
     role: 'HQ_HR',
     entities: [entityA.id, entityB.id],
     personal: ['users.manage.limited'],
   },
   {
-    email: 'technique@demo.example',
+    email: 'technique@example.test',
     firstName: 'Technique',
     role: 'HQ_TECH',
     entities: [entityA.id, entityB.id],
   },
   {
-    email: 'mr@demo.example',
-    firstName: 'MR',
+    email: 'mr.nord@example.test',
+    firstName: 'Marc',
     role: 'MRDR',
     entities: [entityA.id],
-    stores: [stores[0]?.id ?? '', stores[1]?.id ?? ''],
+    personId: mrNord.id,
+  },
+  {
+    email: 'dr.est@example.test',
+    firstName: 'Diane',
+    role: 'MRDR',
+    entities: [entityB.id],
+    personId: dr.id,
   },
 ];
-
-out('Données de démonstration (fictives)');
-for (const person of people) {
-  const existing = await prisma.user.findUnique({ where: { login: person.email } });
-  if (existing) {
-    out(`  = ${person.email} (existe déjà, inchangé)`);
+for (const account of accounts) {
+  if (await prisma.user.findUnique({ where: { login: account.email } })) {
+    out(`  = ${account.email} (existe déjà, inchangé)`);
     continue;
   }
   await prisma.user.create({
     data: {
       kind: 'PERSON',
-      login: person.email,
-      firstName: person.firstName,
+      login: account.email,
+      firstName: account.firstName,
       lastName: 'Démo',
-      role: person.role,
+      role: account.role,
+      personId: account.personId ?? null,
       passwordHash,
       passwordChangedAt: new Date(),
-      entityAccesses: { create: person.entities.map((legalEntityId) => ({ legalEntityId })) },
-      storeAccesses: { create: (person.stores ?? []).map((storeId) => ({ storeId })) },
-      spaceAccesses: { create: (DEFAULT_SPACES[person.role] ?? []).map((space) => ({ space })) },
-      permissionGrants: { create: (person.personal ?? []).map((permission) => ({ permission })) },
+      entityAccesses: { create: account.entities.map((legalEntityId) => ({ legalEntityId })) },
+      spaceAccesses: { create: (DEFAULT_SPACES[account.role] ?? []).map((space) => ({ space })) },
+      permissionGrants: { create: (account.personal ?? []).map((permission) => ({ permission })) },
     },
   });
-  out(`  + ${person.email} (${person.role})`);
+  out(`  + ${account.email} (${account.role})`);
 }
 
-for (const store of stores) {
+// ─── Comptes magasin (trois, pour la démonstration) ─────────────────────────────────────────────
+for (const store of [stores[0], stores[1], stores[7]]) {
+  if (!store) continue;
   if (await prisma.user.findUnique({ where: { login: store.gescode } })) {
     out(`  = compte magasin ${store.gescode} (existe déjà, code inchangé)`);
     continue;

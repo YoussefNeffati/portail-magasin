@@ -1,4 +1,5 @@
 import {
+  PERSON_ROLE_LABELS,
   PERSON_ROLES,
   ROLE_LABELS,
   SPACE_LABELS,
@@ -11,7 +12,8 @@ import { SINGLE_ENTITY_ROLES, SPACE_LIMITED, useReferentials } from './referenti
 export interface Attachments {
   role: Role;
   legalEntityIds: string[];
-  storeIds: string[];
+  /** Fiche MR / DR de l'organigramme : le périmètre du compte en est calculé. */
+  personId: string | null;
   spaces: Space[] | undefined;
 }
 
@@ -34,13 +36,16 @@ export function AttachmentFields({
   allowProtectedRoles: boolean;
   allowSpaces: boolean;
 }) {
-  const { entities, stores } = useReferentials();
+  const { entities, managers } = useReferentials();
   const roles = PERSON_ROLES.filter(
     (role) => allowProtectedRoles || (role !== 'ADMIN' && role !== 'DIRECTION'),
   );
   const single = SINGLE_ENTITY_ROLES.includes(value.role);
-  const storesOfEntities = stores.filter((store) =>
-    value.legalEntityIds.includes(store.legalEntityId),
+  const fiches = managers.filter(
+    (person) =>
+      person.legalEntityId !== null &&
+      value.legalEntityIds.includes(person.legalEntityId) &&
+      (!person.hasAccount || person.id === value.personId),
   );
 
   return (
@@ -55,7 +60,7 @@ export function AttachmentFields({
             onChange({
               ...value,
               role,
-              storeIds: role === 'MRDR' ? value.storeIds : [],
+              personId: role === 'MRDR' ? value.personId : null,
               legalEntityIds: SINGLE_ENTITY_ROLES.includes(role)
                 ? value.legalEntityIds.slice(0, 1)
                 : value.legalEntityIds,
@@ -87,11 +92,14 @@ export function AttachmentFields({
                 onChange({
                   ...value,
                   legalEntityIds,
-                  storeIds: value.storeIds.filter((id) =>
-                    stores.some(
-                      (store) => store.id === id && legalEntityIds.includes(store.legalEntityId),
-                    ),
-                  ),
+                  personId: managers.some(
+                    (person) =>
+                      person.id === value.personId &&
+                      person.legalEntityId !== null &&
+                      legalEntityIds.includes(person.legalEntityId),
+                  )
+                    ? value.personId
+                    : null,
                 });
               }}
             />
@@ -101,27 +109,27 @@ export function AttachmentFields({
       </fieldset>
 
       {value.role === 'MRDR' && (
-        <fieldset className="fieldset">
-          <legend>Magasins suivis</legend>
-          {storesOfEntities.length === 0 && <p className="hint">Choisissez d’abord une entité.</p>}
-          <div className="checkbox-grid">
-            {storesOfEntities.map((store) => (
-              <label key={store.id} className="checkbox">
-                <input
-                  type="checkbox"
-                  checked={value.storeIds.includes(store.id)}
-                  onChange={(event) => {
-                    onChange({
-                      ...value,
-                      storeIds: toggle(value.storeIds, store.id, event.target.checked),
-                    });
-                  }}
-                />
-                {store.gescode} – {store.name}
-              </label>
+        <div className="field">
+          <label htmlFor="champ-fiche">Fiche MR / DR de l’organigramme</label>
+          <select
+            id="champ-fiche"
+            value={value.personId ?? ''}
+            onChange={(event) => {
+              onChange({ ...value, personId: event.target.value || null });
+            }}
+          >
+            <option value="">Choisir une fiche</option>
+            {fiches.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.firstName} {person.lastName} – {PERSON_ROLE_LABELS[person.role]}
+              </option>
             ))}
-          </div>
-        </fieldset>
+          </select>
+          <p className="hint">
+            Le périmètre suit l’organigramme : magasins du MR, ou magasins des MR du DR. Choisissez
+            d’abord l’entité.
+          </p>
+        </div>
       )}
 
       {allowSpaces && SPACE_LIMITED.includes(value.role) && (

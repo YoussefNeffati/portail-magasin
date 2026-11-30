@@ -23,6 +23,7 @@ export function AppLayout() {
               <NavLink to="/" end>
                 Accueil
               </NavLink>
+              <NavLink to="/referentiels">Référentiels</NavLink>
               {hasPermission('users.manage', 'users.manage.limited') && (
                 <NavLink to="/admin/utilisateurs">Comptes</NavLink>
               )}

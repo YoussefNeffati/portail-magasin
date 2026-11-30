@@ -33,6 +33,8 @@ export interface RequestOptions<T> {
   body?: unknown;
   schema?: z.ZodType<T>;
   signal?: AbortSignal;
+  /** Fichier envoyé tel quel (corps binaire), avec son nom dans l'en-tête x-file-name. */
+  file?: File;
 }
 
 /**
@@ -43,6 +45,10 @@ export async function api<T = unknown>(path: string, options: RequestOptions<T> 
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = { accept: 'application/json' };
   if (options.body !== undefined) headers['content-type'] = 'application/json';
+  if (options.file) {
+    headers['content-type'] = options.file.type || 'application/octet-stream';
+    headers['x-file-name'] = encodeURIComponent(options.file.name);
+  }
   if (UNSAFE.has(method) && csrfToken) headers['x-csrf-token'] = csrfToken;
 
   let response: Response;
@@ -52,6 +58,7 @@ export async function api<T = unknown>(path: string, options: RequestOptions<T> 
       headers,
       credentials: 'same-origin',
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      ...(options.file ? { body: options.file } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
     });
   } catch (error) {

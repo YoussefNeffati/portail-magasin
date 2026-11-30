@@ -26,7 +26,8 @@ export const createUserRequestSchema = z.discriminatedUnion('kind', [
     lastName: name,
     role: roleSchema.exclude(['STORE']),
     legalEntityIds: ids.min(1, 'Choisissez au moins une entité.'),
-    storeIds: ids.default([]),
+    /** Fiche de l'organigramme d'un MR / DR : son périmètre en est calculé (obligatoire pour MRDR). */
+    personId: z.uuid().optional(),
     /** Espaces d'un profil siège ; par défaut ceux du rôle (docs/03). */
     spaces: z.array(spaceSchema).max(5).optional(),
   }),
@@ -42,7 +43,7 @@ export const updateUserRequestSchema = z.object({
   lastName: name.optional(),
   role: roleSchema.exclude(['STORE']).optional(),
   legalEntityIds: ids.min(1, 'Choisissez au moins une entité.').optional(),
-  storeIds: ids.optional(),
+  personId: z.uuid().nullable().optional(),
   spaces: z.array(spaceSchema).max(5).optional(),
   /** Droits accordés personnellement (ex. users.manage.limited pour le compte DRH). */
   personalPermissions: z.array(permissionSchema).max(50).optional(),
@@ -67,7 +68,9 @@ export const adminUserSchema = z.object({
   /** Aucune connexion depuis 90 jours (ou jamais depuis la création il y a plus de 90 jours). */
   inactiveAlert: z.boolean(),
   legalEntityIds: z.array(z.uuid()),
+  /** Magasin d'un compte magasin. Le périmètre d'un MR / DR vient de sa fiche (personId). */
   storeIds: z.array(z.uuid()),
+  personId: z.uuid().nullable(),
   spaces: z.array(spaceSchema),
   personalPermissions: z.array(permissionSchema),
 });

@@ -22,7 +22,7 @@ export function UserDetailPage() {
   const { hasPermission, session } = useAuth();
   const fullManager = hasPermission('users.manage');
   const { data: user, error, reload } = useApi(`/admin/users/${id}`, adminUserSchema);
-  const { entities, stores } = useReferentials();
+  const { entities, stores, managers } = useReferentials();
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string }>();
   const [newCode, setNewCode] = useState<string>();
   const [editing, setEditing] = useState(false);
@@ -94,8 +94,21 @@ export function UserDetailPage() {
             <dd>{entityNames.join(', ') || '—'}</dd>
             {user.storeIds.length > 0 && (
               <>
-                <dt>Magasins</dt>
+                <dt>Magasin</dt>
                 <dd>{storeNames.join(', ')}</dd>
+              </>
+            )}
+            {user.personId && (
+              <>
+                <dt>Fiche de l’organigramme</dt>
+                <dd>
+                  <Link to={`/referentiels/organigramme/${user.personId}`}>
+                    {(() => {
+                      const fiche = managers.find((person) => person.id === user.personId);
+                      return fiche ? `${fiche.firstName} ${fiche.lastName}` : 'Voir la fiche';
+                    })()}
+                  </Link>
+                </dd>
               </>
             )}
             {user.spaces.length > 0 && (
@@ -253,7 +266,7 @@ function EditUser({ user, onDone }: { user: AdminUser; onDone: (message?: string
   const [attachments, setAttachments] = useState<Attachments>({
     role: user.role,
     legalEntityIds: user.legalEntityIds,
-    storeIds: user.storeIds,
+    personId: user.personId,
     spaces: user.spaces,
   });
   const [drh, setDrh] = useState(user.personalPermissions.includes('users.manage.limited'));
@@ -267,7 +280,7 @@ function EditUser({ user, onDone }: { user: AdminUser; onDone: (message?: string
         body: {
           ...(attachments.role !== 'STORE' ? { role: attachments.role } : {}),
           legalEntityIds: attachments.legalEntityIds,
-          storeIds: attachments.storeIds,
+          personId: attachments.role === 'MRDR' ? attachments.personId : null,
           ...(attachments.spaces ? { spaces: attachments.spaces } : {}),
           personalPermissions: drh ? ['users.manage.limited'] : [],
         },

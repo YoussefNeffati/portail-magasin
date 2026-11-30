@@ -11,6 +11,12 @@ import {
 import type { Adapters } from './adapters/index.js';
 import type { AppConfig } from './config/env.js';
 import { auditRoutes } from './audit/routes.js';
+import { equipmentRoutes } from './referentials/equipment.js';
+import { exportRoutes } from './referentials/exports.js';
+import { importRoutes } from './referentials/imports.js';
+import { personRoutes } from './referentials/people.js';
+import { providerRoutes } from './referentials/providers.js';
+import { storeRoutes } from './referentials/stores.js';
 import { authRoutes } from './auth/routes.js';
 import type { DatabaseHealth } from './db.js';
 import { errorBody, handleError } from './error-handler.js';
@@ -19,7 +25,6 @@ import { registerAccessControl, type RegisteredRoute } from './policy/access.js'
 import { healthRoutes } from './routes/health.js';
 import { createServices, type AppServices } from './services.js';
 import { isWebNavigation, registerWebApp } from './static.js';
-import { storeRoutes } from './stores/routes.js';
 import { userAdminRoutes } from './users/routes.js';
 
 export interface AppDependencies {
@@ -117,6 +122,11 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await app.register(healthRoutes, { database: deps.database });
   await app.register(authRoutes, { services });
   await app.register(storeRoutes, { services });
+  await app.register(personRoutes, { services });
+  await app.register(providerRoutes, { services });
+  await app.register(equipmentRoutes, { services });
+  await app.register(importRoutes, { services });
+  await app.register(exportRoutes, { services });
   await app.register(userAdminRoutes, { services });
   await app.register(auditRoutes, { services });
   deps.extraRoutes?.(app, services);

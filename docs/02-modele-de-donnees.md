@@ -8,10 +8,17 @@ Toute table métier a `id`, `createdAt`, `updatedAt`. Les suppressions sont **lo
 - **LegalEntity** : entité juridique (holding).
 - **Store** : `gescode` (unique), `name`, `tradeName`, `banner`, `legalEntityId`, adresse, téléphone, horaires,
   `regionalManagerId`, `hrOfficerId`, régime de mutuelle, convention collective, e-mail du magasin, actif/inactif.
-- **Person** (organigramme) : nom, rôle (MR, DR, DE, chargé RH, siège…), coordonnées, enseigne, entité juridique, rattachement.
-  Distinct de `User` : une personne de l'organigramme n'a pas forcément de compte.
-- **Provider** : prestataire, spécialités, service (Technique/Informatique), contacts, e-mails d'envoi des bons, actif, `legalEntityId` (vide = partagé entre les deux entités).
-- **Equipment** : inventaire du matériel d'un magasin (type, état, emplacement, dates, notes).
+- **Person** (organigramme) : nom, rôle (`REGIONAL_MANAGER`, `REGIONAL_DIRECTOR` – DR ou directeur
+  d'exploitation –, `HR_OFFICER`, `HEADQUARTERS`), coordonnées (e-mail unique en minuscules), enseigne, entité
+  juridique (obligatoire pour un MR ou un DR), rattachement MR → DR (`managerId`), actif.
+  Distinct de `User` : une personne de l'organigramme n'a pas forcément de compte. Un compte `MRDR` est relié à sa
+  fiche (`User.personId`) : son périmètre en est calculé (MR : magasins dont il est le MR ; DR : magasins de ses MR).
+- **Provider** : prestataire, spécialités, service (Technique/Informatique), téléphone, notes, actif, `legalEntityId`
+  (vide = partagé entre les deux entités). **ProviderContact** et **ProviderDispatchEmail** (adresses d'envoi des
+  bons) portent chacun une `legalEntityId` facultative (vide = valable pour toutes les entités du prestataire).
+- **Equipment** : inventaire du matériel d'un magasin (type, marque, modèle, n° de série, état, emplacement, dates de
+  mise en service et de fin de garantie, notes).
+- **ImportBatch** : prévisualisation d'un import Excel (lignes lues, erreurs), appliquée seulement à la confirmation.
 - **Document** : fichier de référence (modèle, livret, DUERP par magasin…) avec type, enseigne éventuelle,
   magasin éventuel, version, date de mise à jour.
 - **ContentPage** : procédure ou fiche éditoriale (Markdown), espace, slug, ordre, version, date de mise à jour.
@@ -22,7 +29,8 @@ Toute table métier a `id`, `createdAt`, `updatedAt`. Les suppressions sont **lo
   magasin), `passwordHash` (Argon2id), `role`, `isActive`, `mfaSecret` (chiffré, personnes uniquement),
   `failedAttempts`, `lastLoginAt`, `secretRotatedAt` (renouvellement du code magasin). Pas de blocage définitif d'un
   compte magasin.
-- **UserStoreAccess** : rattachement d'un utilisateur à des magasins (un seul pour un compte magasin).
+- **UserStoreAccess** : rattachement d'un compte magasin à son magasin (le périmètre d'un MR/DR vient de
+  l'organigramme).
 - **UserEntityAccess** : entités juridiques accessibles à l'utilisateur (cloisonnement ; voir `03`).
 - **UserScope** : pour MR/DR, périmètre (liste de magasins ou de MR). Calculé depuis l'organigramme si possible.
 - **UserSpaceAccess** : espaces visibles pour un profil siège (RH, Juridique, Technique, Informatique, Finance).

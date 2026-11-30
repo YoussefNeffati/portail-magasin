@@ -4,8 +4,8 @@ import { lastLinkSentTo } from './support/mailbox';
 import { totp } from './support/totp';
 
 // Comptes fictifs créés par seed:demo (voir e2e/global-setup.ts).
-const ADMIN = 'admin@demo.example';
-const MR = 'mr@demo.example';
+const ADMIN = 'admin@example.test';
+const MR = 'mr.nord@example.test';
 
 test.describe.configure({ mode: 'serial' });
 

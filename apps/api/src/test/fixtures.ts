@@ -39,7 +39,10 @@ export async function createStore(prisma: PrismaClient, legalEntityId: string) {
 export interface PersonOptions {
   role: Role;
   legalEntityIds: string[];
-  storeIds?: string[];
+  /** MRDR : magasins suivis, via une fiche MR de l'organigramme créée et reliée au compte. */
+  managedStoreIds?: string[];
+  /** MRDR : fiche de l'organigramme existante à relier (prioritaire sur managedStoreIds). */
+  personId?: string;
   spaces?: Space[];
   password?: string | null;
   mfa?: boolean;
@@ -47,10 +50,49 @@ export interface PersonOptions {
   isActive?: boolean;
 }
 
+/** Fiche fictive de l'organigramme (MR par défaut), éventuellement avec ses magasins. */
+export async function createOrgPerson(
+  prisma: PrismaClient,
+  options: {
+    role?: 'REGIONAL_MANAGER' | 'REGIONAL_DIRECTOR' | 'HR_OFFICER' | 'HEADQUARTERS';
+    legalEntityId: string | null;
+    managerId?: string | null;
+    storeIds?: string[];
+  },
+) {
+  const person = await prisma.person.create({
+    data: {
+      firstName: 'Prénom',
+      lastName: `Fictif ${unique()}`,
+      role: options.role ?? 'REGIONAL_MANAGER',
+      email: `fiche.${unique()}@example.test`,
+      legalEntityId: options.legalEntityId,
+      managerId: options.managerId ?? null,
+    },
+  });
+  if (options.storeIds?.length) {
+    await prisma.store.updateMany({
+      where: { id: { in: options.storeIds } },
+      data: { regionalManagerId: person.id },
+    });
+  }
+  return person;
+}
+
 export async function createPerson(prisma: PrismaClient, options: PersonOptions) {
   const email = `personne.${unique()}@example.test`;
   const mfaSecret = options.mfa ? generateTotpSecret() : null;
   const password = options.password === undefined ? TEST_PASSWORD : options.password;
+  const personId =
+    options.personId ??
+    (options.role === 'MRDR'
+      ? (
+          await createOrgPerson(prisma, {
+            legalEntityId: options.legalEntityIds[0] ?? null,
+            storeIds: options.managedStoreIds ?? [],
+          })
+        ).id
+      : null);
   const user = await prisma.user.create({
     data: {
       kind: 'PERSON',
@@ -58,6 +100,7 @@ export async function createPerson(prisma: PrismaClient, options: PersonOptions)
       firstName: 'Prénom',
       lastName: 'Fictif',
       role: options.role,
+      personId,
       isActive: options.isActive ?? true,
       passwordHash: password === null ? null : await hashSecret(password),
       ...(mfaSecret
@@ -66,7 +109,6 @@ export async function createPerson(prisma: PrismaClient, options: PersonOptions)
       entityAccesses: {
         create: options.legalEntityIds.map((legalEntityId) => ({ legalEntityId })),
       },
-      storeAccesses: { create: (options.storeIds ?? []).map((storeId) => ({ storeId })) },
       spaceAccesses: {
         create: (options.spaces ?? DEFAULT_SPACES[options.role] ?? []).map((space) => ({ space })),
       },
@@ -75,7 +117,7 @@ export async function createPerson(prisma: PrismaClient, options: PersonOptions)
       },
     },
   });
-  return { user, email, password, mfaSecret };
+  return { user, email, password, mfaSecret, personId };
 }
 
 export async function createStoreAccount(

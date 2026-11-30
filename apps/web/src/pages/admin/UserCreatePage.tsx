@@ -21,7 +21,7 @@ export function UserCreatePage() {
   const [attachments, setAttachments] = useState<Attachments>({
     role: 'HQ_TECH',
     legalEntityIds: [],
-    storeIds: [],
+    personId: null,
     spaces: undefined,
   });
   const [storeId, setStoreId] = useState('');
@@ -40,7 +40,7 @@ export function UserCreatePage() {
             lastName,
             role: attachments.role === 'STORE' ? 'HQ_TECH' : attachments.role,
             legalEntityIds: attachments.legalEntityIds,
-            storeIds: attachments.storeIds,
+            ...(attachments.personId ? { personId: attachments.personId } : {}),
             ...(attachments.spaces ? { spaces: attachments.spaces } : {}),
           }
         : { kind, storeId };
