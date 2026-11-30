@@ -23,6 +23,15 @@ const MATRIX: Readonly<Record<Permission, readonly Role[]>> = {
   'inv.edit': [...HQ, 'ADMIN'],
   'presta.edit': [...HQ, 'ADMIN'],
   'org.edit': ['DIRECTION', 'ADMIN'],
+  // Flux financier (phase 4) : le magasin déclare et lit son fonds et ses audits ; le suivi est
+  // réservé aux MR/DR, au siège finance, à la direction et à l'administrateur (docs/04).
+  'finance.discrepancy.create': ['STORE', 'MRDR', 'HQ_FINANCE', 'ADMIN'],
+  'finance.discrepancy.view': ['MRDR', 'HQ_FINANCE', 'DIRECTION', 'ADMIN'],
+  'finance.safefund.view': ['STORE', 'MRDR', 'HQ_FINANCE', 'DIRECTION', 'ADMIN'],
+  'finance.safefund.edit': ['HQ_FINANCE', 'ADMIN'],
+  'finance.audit.view': ['STORE', 'MRDR', 'HQ_FINANCE', 'DIRECTION', 'ADMIN'],
+  'finance.audit.create': ['MRDR', 'HQ_FINANCE', 'ADMIN'],
+  'finance.audit.model.edit': ['HQ_FINANCE', 'ADMIN'],
   admin: ['ADMIN'],
   'users.manage': ['ADMIN'],
   // Accordé personnellement au compte DRH (UserPermissionGrant), jamais à un profil entier.

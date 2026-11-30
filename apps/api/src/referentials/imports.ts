@@ -33,12 +33,14 @@ const DB_KIND: Readonly<Record<ImportKindKey, ImportKind>> = {
   people: 'PEOPLE',
   providers: 'PROVIDERS',
   equipment: 'EQUIPMENT',
+  'safe-funds': 'SAFE_FUNDS',
 };
 const KIND_OF: Readonly<Record<ImportKind, ImportKindKey>> = {
   STORES: 'stores',
   PEOPLE: 'people',
   PROVIDERS: 'providers',
   EQUIPMENT: 'equipment',
+  SAFE_FUNDS: 'safe-funds',
 };
 
 interface StoredBatch {
@@ -303,7 +305,13 @@ function safeDecode(value: string): string {
 
 const kindParams = z.object({ kind: importKindSchema });
 const idParams = z.object({ id: z.uuid() });
-const ANY_IMPORT = ['admin', 'org.edit', 'presta.edit', 'inv.edit'] as const;
+const ANY_IMPORT = [
+  'admin',
+  'org.edit',
+  'presta.edit',
+  'inv.edit',
+  'finance.safefund.edit',
+] as const;
 
 export const importRoutes: FastifyPluginCallbackZod<{ services: AppServices }> = (
   app,

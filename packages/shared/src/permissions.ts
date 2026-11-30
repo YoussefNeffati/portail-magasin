@@ -20,6 +20,13 @@ export const PERMISSIONS = {
   'inv.edit': 'Modifier l’inventaire du matériel',
   'presta.edit': 'Gérer les prestataires',
   'org.edit': 'Modifier l’organigramme',
+  'finance.discrepancy.create': 'Déclarer un écart de caisse',
+  'finance.discrepancy.view': 'Suivre les écarts de caisse',
+  'finance.safefund.view': 'Consulter le fonds de coffre',
+  'finance.safefund.edit': 'Gérer le fonds de coffre (référence, mouvements, archives)',
+  'finance.audit.view': 'Consulter les audits de magasin',
+  'finance.audit.create': 'Réaliser un audit de magasin',
+  'finance.audit.model.edit': 'Modifier le modèle d’audit',
   admin: 'Administration du portail',
   'users.manage': 'Gérer les comptes et les droits',
   'users.manage.limited':

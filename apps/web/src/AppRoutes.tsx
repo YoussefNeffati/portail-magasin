@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { RequireAuth, RequirePermission } from './auth/guards';
 import { AppLayout } from './layout/AppLayout';
 import { AuditPage } from './pages/admin/AuditPage';
+import { FinanceSettingsPage } from './pages/admin/FinanceSettingsPage';
 import { InterventionSettingsPage } from './pages/admin/InterventionSettingsPage';
 import { UserCreatePage } from './pages/admin/UserCreatePage';
 import { UserDetailPage } from './pages/admin/UserDetailPage';
@@ -12,6 +13,17 @@ import { MfaEnrollPage } from './pages/auth/MfaEnrollPage';
 import { MfaVerifyPage } from './pages/auth/MfaVerifyPage';
 import { ProfilePage } from './pages/auth/ProfilePage';
 import { SetPasswordPage } from './pages/auth/SetPasswordPage';
+import { AuditModelPage } from './pages/finance/AuditModelPage';
+import { AuditPage as FinanceAuditPage } from './pages/finance/AuditPage';
+import { AuditsPage, AuditStatsPage } from './pages/finance/AuditsPage';
+import {
+  DiscrepanciesPage,
+  DiscrepancyDetailPage,
+  DiscrepancyStatsPage,
+} from './pages/finance/DiscrepanciesPage';
+import { DiscrepancyCreatePage } from './pages/finance/DiscrepancyCreatePage';
+import { FinanceHome } from './pages/finance/FinanceHome';
+import { SafeFundDetailPage, SafeFundsPage } from './pages/finance/SafeFundsPage';
 import { HomePage } from './pages/HomePage';
 import { InterventionCreatePage } from './pages/interventions/InterventionCreatePage';
 import { InterventionDetailPage } from './pages/interventions/InterventionDetailPage';
@@ -191,7 +203,15 @@ export function AppRoutes() {
           path="referentiels/import"
           element={
             <RequireAuth>
-              <RequirePermission permissions={['admin', 'org.edit', 'presta.edit', 'inv.edit']}>
+              <RequirePermission
+                permissions={[
+                  'admin',
+                  'org.edit',
+                  'presta.edit',
+                  'inv.edit',
+                  'finance.safefund.edit',
+                ]}
+              >
                 <ImportPage />
               </RequirePermission>
             </RequireAuth>
@@ -243,6 +263,133 @@ export function AppRoutes() {
             <RequireAuth>
               <RequirePermission permissions={['admin']}>
                 <InterventionSettingsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="finance"
+          element={
+            <RequireAuth>
+              <RequirePermission
+                permissions={[
+                  'finance.discrepancy.view',
+                  'finance.discrepancy.create',
+                  'finance.safefund.view',
+                  'finance.audit.view',
+                ]}
+              >
+                <FinanceHome />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="finance/ecarts"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['finance.discrepancy.view']}>
+                <DiscrepanciesPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="finance/ecarts/nouveau"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['finance.discrepancy.create']}>
+                <DiscrepancyCreatePage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="finance/ecarts/statistiques"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['finance.discrepancy.view']}>
+                <DiscrepancyStatsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="finance/ecarts/:id"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['finance.discrepancy.view']}>
+                <DiscrepancyDetailPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="finance/fonds"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['finance.safefund.view']}>
+                <SafeFundsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="finance/fonds/:id"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['finance.safefund.view']}>
+                <SafeFundDetailPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="finance/audits"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['finance.audit.view']}>
+                <AuditsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="finance/audits/statistiques"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['stats']}>
+                <AuditStatsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="finance/audits/modele"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['finance.audit.model.edit']}>
+                <AuditModelPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="finance/audits/:id"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['finance.audit.view']}>
+                <FinanceAuditPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="admin/parametres/finance"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['admin']}>
+                <FinanceSettingsPage />
               </RequirePermission>
             </RequireAuth>
           }

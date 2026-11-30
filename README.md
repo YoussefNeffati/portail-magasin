@@ -39,7 +39,8 @@ pnpm dev
 Pour se connecter en local, charger des données fictives avec `pnpm seed:demo` : 2 entités, 12 magasins, un
 organigramme (3 MR, 1 DR, 2 chargés RH), 8 prestataires, un inventaire, une cinquantaine de demandes
 d'intervention sur tous les stades et des comptes (`admin@example.test`, `drh@example.test`,
-`technique@example.test`, `informatique@example.test`, `mr.nord@example.test`, `dr.est@example.test`). Le script affiche une
+`technique@example.test`, `informatique@example.test`, `finance@example.test`, `mr.nord@example.test`,
+`dr.est@example.test`), ainsi que des écarts de caisse, fonds de coffre et audits fictifs. Le script affiche une
 seule fois les codes des comptes magasin et, si `SEED_DEMO_PASSWORD` est vide, le mot de passe des comptes
 personnels. Les profils du siège, de la direction et l'administrateur activent la double authentification à la
 première connexion. Formats d'import : `docs/formats-import.md`.
@@ -62,6 +63,15 @@ première connexion. Formats d'import : `docs/formats-import.md`.
 - Le serveur lance une tâche de fond toutes les 30 s : envoi et reprise des mails en file (`MailOutbox`), relances
   échues. Plusieurs instances peuvent tourner sans double envoi.
 - Hypothèses appliquées : `docs/06-questions-ouvertes.md`, section C (et F2 à F4).
+
+## Flux financier
+
+- Écrans : `/finance/ecarts/nouveau` (déclaration, mobile d'abord), `/finance/ecarts` (suivi, statistiques,
+  exports), `/finance/fonds` (fonds de coffre), `/finance/audits` (audits, statistiques, modèle versionné),
+  `/admin/parametres/finance` (destinataires par entité, seuils d'audit).
+- Montants en centimes entiers de bout en bout ; la saisie « 1 234,56 » est analysée sans virgule flottante.
+- Exports Excel avec **graphiques natifs** (ajoutés au classeur par `apps/api/src/documents/xlsx-charts.ts`) et PDF.
+- Hypothèses appliquées : `docs/06-questions-ouvertes.md`, section D (et F2).
 
 ## Commandes
 

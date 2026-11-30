@@ -1,4 +1,4 @@
-import type { InterventionStatus } from '@portail/shared';
+import { centsToInput, parseEurosToCents, type InterventionStatus } from '@portail/shared';
 
 /** Famille de couleur d'un stade (pré-demande, en cours, terminée, arrêtée). */
 export function statusTone(
@@ -20,14 +20,10 @@ export function formatDay(value: string | null): string {
     : '—';
 }
 
-/** « 1 234,56 » → 123456 centimes ; vide → null ; saisie invalide → undefined. */
+/** « 1 234,56 » → 123456 centimes, sans virgule flottante ; vide → null ; invalide ou négatif → undefined. */
 export function parseEuros(value: string): number | null | undefined {
-  const normalized = value.replace(/\s/g, '').replace(',', '.');
-  if (normalized === '') return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return undefined;
-  return Math.round(Number(normalized) * 100);
+  const cents = parseEurosToCents(value);
+  return cents !== null && cents !== undefined && cents < 0 ? undefined : cents;
 }
 
-export function centsToInput(cents: number | null | undefined): string {
-  return cents === null || cents === undefined ? '' : (cents / 100).toFixed(2).replace('.', ',');
-}
+export { centsToInput };

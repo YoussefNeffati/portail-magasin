@@ -66,6 +66,9 @@ model Store {
   hrOfficer       Person?               @relation("StoreHrOfficer", fields: [hrOfficerId], references: [id])
   userAccesses    UserStoreAccess[]
   equipment       Equipment[]
+  discrepancies   CashDiscrepancy[]
+  safeFunds       SafeFundReference[]
+  financeAudits   FinanceAudit[]
 
   @@index([legalEntityId])
   @@index([regionalManagerId])
@@ -205,6 +208,7 @@ enum ImportKind {
   PEOPLE
   PROVIDERS
   EQUIPMENT
+  SAFE_FUNDS
 }
 
 enum ImportStatus {
@@ -684,6 +688,198 @@ model Reminder {
   request InterventionRequest @relation(fields: [requestId], references: [id])
 
   @@index([dueAt, doneAt])
+}
+
+// ─── Flux financier (phase 4) ───────────────────────────────────────────────────────────────────
+
+enum DiscrepancyReason {
+  CASH_JUSTIFIED
+  CASH_TO_JUSTIFY
+  SMART_SAFE_JUSTIFIED
+}
+
+/// Écart de caisse déclaré (le plus souvent par le magasin) et envoyé au service Flux financier.
+model CashDiscrepancy {
+  id               String            @id @default(uuid()) @db.Uuid
+  number           String            @unique
+  storeId          String            @db.Uuid
+  date             DateTime          @db.Date
+  /// Montant signé, en centimes.
+  amountCents      Int
+  reason           DiscrepancyReason
+  comment          String?
+  createdById      String            @db.Uuid
+  declarantName    String?
+  declarantRole    String?
+  viaSharedAccount Boolean           @default(false)
+  recipients       String[]
+  copies           String[]
+  /// PDF récapitulatif (clé de stockage) envoyé avec le mail.
+  summaryKey       String
+  outboxId         String            @unique @db.Uuid
+  createdAt        DateTime          @default(now())
+
+  store       Store                       @relation(fields: [storeId], references: [id])
+  attachments CashDiscrepancyAttachment[]
+
+  @@index([storeId, date])
+  @@index([date])
+}
+
+model CashDiscrepancyAttachment {
+  id            String     @id @default(uuid()) @db.Uuid
+  discrepancyId String     @db.Uuid
+  storageKey    String     @unique
+  fileName      String
+  contentType   String
+  size          Int
+  sha256        String
+  scanStatus    ScanStatus
+  createdAt     DateTime   @default(now())
+
+  discrepancy CashDiscrepancy @relation(fields: [discrepancyId], references: [id])
+
+  @@index([discrepancyId])
+}
+
+/// Fonds de coffre de référence d'un magasin pour une année ; archivé (lecture seule) en fin d'année.
+model SafeFundReference {
+  id             String    @id @default(uuid()) @db.Uuid
+  storeId        String    @db.Uuid
+  year           Int
+  referenceCents Int
+  archivedAt     DateTime?
+  updatedById    String?   @db.Uuid
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  store     Store              @relation(fields: [storeId], references: [id])
+  movements SafeFundMovement[]
+
+  @@unique([storeId, year])
+  @@index([year])
+}
+
+enum SafeFundMovementType {
+  CHANGE_ORDER
+  SCO_EMPTYING
+  FDC_EMPTYING
+  DISCREPANCY
+  THEFT
+}
+
+model SafeFundMovement {
+  id          String               @id @default(uuid()) @db.Uuid
+  referenceId String               @db.Uuid
+  date        DateTime             @db.Date
+  type        SafeFundMovementType
+  /// Toujours positif ; le sens vient du type.
+  amountCents Int
+  comment     String?
+  createdById String               @db.Uuid
+  createdBy   String
+  createdAt   DateTime             @default(now())
+
+  reference SafeFundReference @relation(fields: [referenceId], references: [id])
+
+  @@index([referenceId, date])
+}
+
+/// Modèle d'audit versionné : chaque enregistrement crée une version, les anciennes restent intactes.
+model FinanceAuditModel {
+  id          String   @id @default(uuid()) @db.Uuid
+  version     Int      @unique
+  name        String
+  /// Sections et items (schéma auditModelInputSchema de @portail/shared).
+  sections    Json
+  createdById String?  @db.Uuid
+  createdBy   String
+  createdAt   DateTime @default(now())
+
+  audits FinanceAudit[]
+}
+
+enum FinanceAuditStatus {
+  DRAFT
+  VALIDATED
+}
+
+enum AuditLevel {
+  SATISFACTORY
+  TO_IMPROVE
+  UNSATISFACTORY
+}
+
+model FinanceAudit {
+  id                String             @id @default(uuid()) @db.Uuid
+  number            String             @unique
+  storeId           String             @db.Uuid
+  modelId           String             @db.Uuid
+  /// Copie du modèle au moment de l'audit (nom, version, sections) : jamais modifiée ensuite.
+  modelSnapshot     Json
+  auditDate         DateTime           @db.Date
+  auditorId         String             @db.Uuid
+  auditorName       String
+  status            FinanceAuditStatus @default(DRAFT)
+  answers           Json               @default("{}")
+  generalComment    String?
+  /// Seuils appliqués, figés à la validation.
+  thresholds        Json?
+  scoreBp           Int?
+  level             AuditLevel?
+  compliantCount    Int                @default(0)
+  nonCompliantCount Int                @default(0)
+  criticalItems     String[]
+  validatedAt       DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  store       Store             @relation(fields: [storeId], references: [id])
+  model       FinanceAuditModel @relation(fields: [modelId], references: [id])
+  actionPlans AuditActionPlan[]
+
+  @@index([storeId, auditDate])
+  @@index([status, auditDate])
+}
+
+enum ActionPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ActionStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  ABANDONED
+}
+
+model AuditActionPlan {
+  id            String         @id @default(uuid()) @db.Uuid
+  auditId       String         @db.Uuid
+  itemKey       String?
+  action        String
+  priority      ActionPriority
+  dueDate       DateTime       @db.Date
+  owner         String
+  status        ActionStatus   @default(TODO)
+  createdById   String         @db.Uuid
+  /// Notification d'échéance envoyée (une seule fois).
+  dueNotifiedAt DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  audit FinanceAudit @relation(fields: [auditId], references: [id])
+
+  @@index([auditId])
+  @@index([status, dueDate])
+}
+
+/// Compteurs de numéros lisibles par type et par année (« EC-2026 ») : incrément atomique en base.
+model NumberCounter {
+  key   String @id
+  value Int
 }
 
 // ─── Transverses ────────────────────────────────────────────────────────────────────────────────

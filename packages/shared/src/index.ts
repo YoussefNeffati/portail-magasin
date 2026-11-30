@@ -11,3 +11,5 @@ export * from './auth.js';
 export * from './admin.js';
 export * from './referentials.js';
 export * from './interventions.js';
+export * from './money.js';
+export * from './finance.js';

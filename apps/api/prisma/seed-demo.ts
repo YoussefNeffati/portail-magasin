@@ -5,11 +5,21 @@
  * un mot de passe aléatoire affiché une seule fois. Les codes des comptes magasin créés sont
  * affichés une seule fois.
  */
-import type { Role } from '@portail/shared';
+import {
+  computeAuditScore,
+  type AuditAnswers,
+  type AuditSection,
+  type Role,
+  type SafeFundMovementType,
+} from '@portail/shared';
 import { randomCode } from '../src/auth/crypto.js';
 import { hashSecret, passwordPolicyIssues } from '../src/auth/passwords.js';
 import { formatStoreAccessCode, generateStoreAccessCode } from '../src/auth/store-codes.js';
 import { createPrismaClient } from '../src/db.js';
+import { DiskFileStorage } from '../src/adapters/storage/disk-file-storage.js';
+import { generateStorageKey } from '../src/adapters/index.js';
+import { buildDiscrepancySummaryPdf } from '../src/finance/pdf.js';
+import { nextNumber } from '../src/finance/numbers.js';
 import { DEFAULT_SPACES } from '../src/policy/defaults.js';
 
 if (process.env.NODE_ENV === 'production') {
@@ -298,6 +308,12 @@ const accounts: AccountSeed[] = [
     entities: [entityA.id, entityB.id],
   },
   {
+    email: 'finance@example.test',
+    firstName: 'Finance',
+    role: 'HQ_FINANCE',
+    entities: [entityA.id, entityB.id],
+  },
+  {
     email: 'informatique@example.test',
     firstName: 'Informatique',
     role: 'HQ_IT',
@@ -530,6 +546,264 @@ if (
     created += 1;
   }
   out(`  demandes d’intervention : ${String(created)} (tous les statuts)`);
+}
+
+// ─── Flux financier : écarts, fonds de coffre, audits (fictifs) ────────────────────────────────
+for (const entity of [entityA, entityB]) {
+  for (const [key, value] of [
+    [
+      `finance.discrepancy.recipients@${entity.id}`,
+      [`flux.${entity.code.toLowerCase()}@example.test`],
+    ],
+    [`mail.mailbox.finance@${entity.id}`, `finance.${entity.code.toLowerCase()}@example.test`],
+  ] as const) {
+    await prisma.setting.upsert({ where: { key }, create: { key, value }, update: {} });
+  }
+}
+const financeUser = await prisma.user.findUniqueOrThrow({
+  where: { login: 'finance@example.test' },
+});
+const mrUser = await prisma.user.findUniqueOrThrow({ where: { login: 'mr.nord@example.test' } });
+const adminUser = await prisma.user.findUniqueOrThrow({ where: { login: 'admin@example.test' } });
+const storage = new DiskFileStorage(process.env.FILE_STORAGE_PATH ?? './storage');
+const REASONS = ['CASH_JUSTIFIED', 'CASH_TO_JUSTIFY', 'SMART_SAFE_JUSTIFIED'] as const;
+const thisYear = new Date().getFullYear();
+
+if (
+  (await prisma.cashDiscrepancy.count({
+    where: { storeId: { in: stores.map((store) => store.id) } },
+  })) === 0
+) {
+  let count = 0;
+  for (let index = 0; index < 30; index += 1) {
+    const store = stores[index % stores.length];
+    if (!store) continue;
+    const entity = store.legalEntityId === entityA.id ? entityA : entityB;
+    const date = new Date(Date.now() - (index * 5 + 1) * 86_400_000);
+    const day = date.toISOString().slice(0, 10);
+    // Écarts positifs (excédents) et négatifs (manques), en centimes exacts.
+    const amountCents = (index % 3 === 0 ? 1 : -1) * (150 + ((index * 7_919) % 25_000));
+    const reason = REASONS[index % REASONS.length] ?? 'CASH_JUSTIFIED';
+    await prisma.$transaction(async (tx) => {
+      const number = await nextNumber(tx, 'EC', Number(day.slice(0, 4)));
+      const summaryKey = generateStorageKey('finance');
+      const pdf = await buildDiscrepancySummaryPdf({
+        number,
+        store,
+        entityName: entity.name,
+        date: day,
+        amountCents,
+        reason,
+        comment: 'Écart fictif pour la démonstration.',
+        declarant: 'Prénom Démo (Adjoint)',
+        attachments: [],
+        createdAt: date,
+      });
+      await storage.put(summaryKey, pdf, 'application/pdf');
+      const outbox = await tx.mailOutbox.create({
+        data: {
+          sender: 'finance',
+          to: [`flux.${entity.code.toLowerCase()}@example.test`],
+          cc: [],
+          subject: `Écart de caisse ${number} – ${store.gescode} ${store.name}`,
+          text: 'Mail fictif de démonstration (déjà envoyé).',
+          status: 'SENT',
+          sentAt: date,
+          attempts: 1,
+        },
+      });
+      await tx.cashDiscrepancy.create({
+        data: {
+          number,
+          storeId: store.id,
+          date: new Date(`${day}T00:00:00Z`),
+          amountCents,
+          reason,
+          comment: 'Écart fictif pour la démonstration.',
+          createdById: adminUser.id,
+          declarantName: 'Prénom Démo',
+          declarantRole: 'Adjoint',
+          viaSharedAccount: true,
+          recipients: [`flux.${entity.code.toLowerCase()}@example.test`],
+          copies: [],
+          summaryKey,
+          outboxId: outbox.id,
+          createdAt: date,
+        },
+      });
+    });
+    count += 1;
+  }
+  out(`  écarts de caisse : ${String(count)} (excédents et manques)`);
+}
+
+if (
+  (await prisma.safeFundReference.count({
+    where: { storeId: { in: stores.map((store) => store.id) } },
+  })) === 0
+) {
+  for (const [index, store] of stores.entries()) {
+    const previous = await prisma.safeFundReference.create({
+      data: {
+        storeId: store.id,
+        year: thisYear - 1,
+        referenceCents: 120_000 + index * 5_000,
+        archivedAt: new Date(`${String(thisYear)}-01-02T08:00:00Z`),
+        updatedById: financeUser.id,
+      },
+    });
+    const current = await prisma.safeFundReference.create({
+      data: {
+        storeId: store.id,
+        year: thisYear,
+        referenceCents: 150_000 + index * 5_000,
+        updatedById: financeUser.id,
+      },
+    });
+    const movements: { type: SafeFundMovementType; amountCents: number }[] = [
+      { type: 'CHANGE_ORDER', amountCents: 20_000 },
+      { type: 'SCO_EMPTYING', amountCents: 8_500 + index * 100 },
+      { type: 'FDC_EMPTYING', amountCents: 4_250 },
+      ...(index % 4 === 0 ? [{ type: 'THEFT' as const, amountCents: 3_000 }] : []),
+      ...(index % 3 === 0 ? [{ type: 'DISCREPANCY' as const, amountCents: 1_234 }] : []),
+    ];
+    await prisma.safeFundMovement.createMany({
+      data: [
+        ...movements.map((movement, position) => ({
+          referenceId: current.id,
+          date: new Date(
+            `${String(thisYear)}-01-${String(10 + position).padStart(2, '0')}T00:00:00Z`,
+          ),
+          type: movement.type,
+          amountCents: movement.amountCents,
+          comment: 'Mouvement fictif',
+          createdById: financeUser.id,
+          createdBy: 'Finance Démo',
+        })),
+        {
+          referenceId: previous.id,
+          date: new Date(`${String(thisYear - 1)}-06-15T00:00:00Z`),
+          type: 'CHANGE_ORDER' as const,
+          amountCents: 10_000,
+          comment: 'Mouvement fictif (archivé)',
+          createdById: financeUser.id,
+          createdBy: 'Finance Démo',
+        },
+      ],
+    });
+  }
+  out(
+    `  fonds de coffre : ${String(stores.length * 2)} références (année en cours et année archivée)`,
+  );
+}
+
+if (
+  (await prisma.financeAudit.count({
+    where: { storeId: { in: stores.map((store) => store.id) } },
+  })) === 0
+) {
+  const model = await prisma.financeAuditModel.findFirst({ orderBy: { version: 'desc' } });
+  if (model) {
+    const sections = model.sections as unknown as AuditSection[];
+    const items = sections.flatMap((section) => section.items);
+    const thresholds = { satisfactoryMinBp: 9_000, toImproveMinBp: 7_000 };
+    // Profils de réponses : tout conforme, quelques écarts, critique non conforme, très dégradé.
+    const profiles = [0, 1, 2, 3, 0, 1, 3, 2];
+    for (const [index, profile] of profiles.entries()) {
+      const store = stores[index % stores.length];
+      if (!store) continue;
+      const answers: AuditAnswers = {};
+      items.forEach((item, position) => {
+        const fail =
+          profile === 3
+            ? position % 2 === 0
+            : profile === 2
+              ? item.critical && position === 0
+              : profile === 1
+                ? position === 2
+                : false;
+        const value =
+          item.type === 'COMPLIANCE'
+            ? fail
+              ? 'NON_COMPLIANT'
+              : 'COMPLIANT'
+            : item.type === 'YES_NO'
+              ? fail
+                ? item.expected === 'YES'
+                  ? 'NO'
+                  : 'YES'
+                : (item.expected ?? 'YES')
+              : item.type === 'CHOICE'
+                ? fail
+                  ? (item.options.find((option) => option !== item.expected) ?? null)
+                  : (item.expected ?? item.options[0] ?? null)
+                : item.type === 'TEXT'
+                  ? 'Observation fictive.'
+                  : null;
+        answers[item.key] = {
+          value,
+          amountCents: item.type === 'AMOUNT' ? (fail ? 2_500 : (item.expectedCents ?? 0)) : null,
+          comment: fail ? 'Constat fictif.' : null,
+        };
+      });
+      const score = computeAuditScore(sections, answers, thresholds);
+      const auditDate = new Date(Date.now() - (index * 20 + 3) * 86_400_000);
+      const day = auditDate.toISOString().slice(0, 10);
+      await prisma.$transaction(async (tx) => {
+        const number = await nextNumber(tx, 'AUD', Number(day.slice(0, 4)), 4);
+        const audit = await tx.financeAudit.create({
+          data: {
+            number,
+            storeId: store.id,
+            modelId: model.id,
+            modelSnapshot: { name: model.name, version: model.version, sections: model.sections },
+            auditDate: new Date(`${day}T00:00:00Z`),
+            auditorId: index % 2 === 0 ? financeUser.id : mrUser.id,
+            auditorName: index % 2 === 0 ? 'Finance Démo' : 'Marc Démo',
+            status: index === profiles.length - 1 ? 'DRAFT' : 'VALIDATED',
+            answers: answers,
+            thresholds,
+            ...(index === profiles.length - 1
+              ? {}
+              : {
+                  scoreBp: score.scoreBp,
+                  level: score.level,
+                  compliantCount: score.compliant,
+                  nonCompliantCount: score.nonCompliant,
+                  criticalItems: score.criticalFailures,
+                  validatedAt: auditDate,
+                }),
+          },
+        });
+        if (profile > 0) {
+          await tx.auditActionPlan.createMany({
+            data: [
+              {
+                auditId: audit.id,
+                action: 'Action corrective fictive : former l’équipe à la procédure.',
+                priority: profile === 3 ? 'HIGH' : 'MEDIUM',
+                // Une échéance passée pour montrer les plans en retard.
+                dueDate: new Date(auditDate.getTime() + 10 * 86_400_000),
+                owner: 'Directeur du magasin (fictif)',
+                status: index % 3 === 0 ? 'DONE' : 'TODO',
+                createdById: financeUser.id,
+              },
+              {
+                auditId: audit.id,
+                action: 'Contrôle de suivi fictif.',
+                priority: 'LOW',
+                dueDate: new Date(Date.now() + 30 * 86_400_000),
+                owner: 'MR (fictif)',
+                status: 'IN_PROGRESS',
+                createdById: financeUser.id,
+              },
+            ],
+          });
+        }
+      });
+    }
+    out(`  audits de magasin : ${String(profiles.length)} (tous niveaux, un brouillon)`);
+  }
 }
 
 out();

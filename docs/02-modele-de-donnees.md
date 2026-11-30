@@ -64,13 +64,19 @@ Toute table métier a `id`, `createdAt`, `updatedAt`. Les suppressions sont **lo
 
 ## Flux financier
 
-- **CashDiscrepancy** : magasin, date, montant (signé), motif, commentaire, pièces jointes (max 2),
-  destinataires, PDF récapitulatif, lien éventuel vers une demande de sanction.
-- **SafeFundReference** : montant de référence par magasin et par année.
-- **SafeFundMovement** : date, motif (augmentation monnaie, diminution SCO / FDC / écarts / vol), montant, auteur.
-- **FinanceAuditModel** : sections et items versionnés (type d'item, critique ou non, valeur attendue, seuils).
-- **FinanceAudit** : magasin, date, auditeur, **copie du modèle utilisé** (snapshot), réponses, score, niveau.
-- **AuditActionPlan** : action, priorité, échéance, responsable, statut, retard calculé.
+- **CashDiscrepancy** : numéro `EC-AA-00001`, magasin, date (jamais dans le futur), montant **signé en centimes**,
+  motif, commentaire, colonnes de déclarant, destinataires et copies, clé du PDF récapitulatif, ligne de
+  `MailOutbox` (créée dans la même transaction). **CashDiscrepancyAttachment** : 2 au plus, 3 Mo, type vérifié.
+- **SafeFundReference** : montant de référence (centimes) par magasin et par année, unique, date d'archivage.
+- **SafeFundMovement** : date (dans l'année), type (commande de monnaie ; vidage SCO, vidage FDC, écarts, vol),
+  montant positif (le sens vient du type), auteur. Montant courant et écart calculés par le serveur.
+- **FinanceAuditModel** : version (unique, croissante), nom, sections et items (type, critique, valeur attendue,
+  montant attendu et tolérance). **Non modifiable** (déclencheur) : toute évolution crée une version.
+- **FinanceAudit** : numéro `AUD-AA-0001`, magasin, date, auditeur, **copie du modèle utilisé**, réponses,
+  statut (brouillon, validé), seuils figés à la validation, score en points de base, niveau, items critiques.
+- **AuditActionPlan** : action, item concerné, priorité, échéance, responsable, statut, notification d'échéance ;
+  le retard est calculé (échéance dépassée et action ouverte).
+- **NumberCounter** : compteurs des numéros lisibles par type et par année, incrémentés par la base.
 
 ## RH
 
