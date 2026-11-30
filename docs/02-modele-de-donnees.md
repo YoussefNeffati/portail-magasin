@@ -95,13 +95,20 @@ Toute table métier a `id`, `createdAt`, `updatedAt`. Les suppressions sont **lo
 
 ## Juridique
 
-- **HygieneInspection** (DDPP, DGCCRF, vétérinaires, mairie) : visite, inspecteur, types de contrôle, retraits,
-  documents remis, niveau d'hygiène annoncé, statut (Déclarée, Dossier ouvert, Mise en demeure en cours,
-  Contre-visite, Clôturée).
-- **FoodPoisoningReport** (TIAC) : statuts Déclarée, En cours d'analyse, Transmise à l'assureur, Clôturée.
-- **InsuranceClaim** : type (froid, dégât des eaux, vol, vitre, électrique/incendie, corporel, autre), pièces,
-  constat d'huissier, montant, franchise, indemnisation, statuts (voir `04`).
-- Numérotation lisible par type et par année (voir `04`).
+- **LegalCase** : dossier commun aux trois types (numéro `DDPP-AA-0001`, `TIAC-AA-0001`, `SIN-AA-0001`, tiré en
+  transaction par type et par année), magasin, date des faits, statut, déclarant, référence assureur, montant
+  indemnisé et **franchise** (centimes ; franchise réservée au siège juridique, à la direction et à
+  l'administrateur), constat d'huissier, motif, clôture.
+- **HygieneInspection** (DDPP, DGCCRF, vétérinaires, mairie, autre) : inspecteur, types de contrôle, retraits,
+  documents remis, niveau d'hygiène annoncé, commentaire.
+- **FoodPoisoningReport** (TIAC) : nombre de personnes, produits suspectés, produits mis de côté, description
+  (aucune identité ni donnée de santé détaillée).
+- **InsuranceClaim** : type (froid, dégât des eaux, vol, vitre, électrique/incendie, corporel, autre),
+  circonstances, montant estimé, plainte ; corporel : catégorie de victime, nature des blessures, secours,
+  témoins (aucune identité).
+- **LegalEvent** : chronologie visible du magasin ou interne (deux routes distinctes). **LegalAttachment** : pièces.
+- **SafetyCommissionAction** : action issue d'une commission de sécurité (échéance, statut, dernière mise à jour).
+- Statuts et transitions : `packages/shared/src/legal.ts` (matrice testée).
 
 ## Transverses
 
