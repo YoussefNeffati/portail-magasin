@@ -39,7 +39,7 @@ pnpm dev
 Pour se connecter en local, charger des données fictives avec `pnpm seed:demo` : 2 entités, 12 magasins, un
 organigramme (3 MR, 1 DR, 2 chargés RH), 8 prestataires, un inventaire, une cinquantaine de demandes
 d'intervention sur tous les stades et des comptes (`admin@example.test`, `drh@example.test`,
-`technique@example.test`, `informatique@example.test`, `finance@example.test`, `mr.nord@example.test`,
+`technique@example.test`, `informatique@example.test`, `finance@example.test`, `juridique@example.test`, `mr.nord@example.test`,
 `dr.est@example.test`), ainsi que des écarts de caisse, fonds de coffre et audits fictifs. Le script affiche une
 seule fois les codes des comptes magasin et, si `SEED_DEMO_PASSWORD` est vide, le mot de passe des comptes
 personnels. Les profils du siège, de la direction et l'administrateur activent la double authentification à la
@@ -82,6 +82,15 @@ première connexion. Formats d'import : `docs/formats-import.md`.
   `/admin/rh/droits` (export et anonymisation d'un salarié).
 - Chaque lecture d'un dossier est tracée ; les mails ne contiennent ni le nom du salarié ni les faits.
 - Hypothèses appliquées : `docs/06-questions-ouvertes.md`, section E et A8.
+
+## Juridique
+
+- Écrans : `/juridique/declarer` (contrôle DDPP, TIAC, sinistre, formulaire corporel), `/juridique/mes-declarations`
+  (magasin), `/juridique/dossiers` (suivi), `/juridique/analyses`, `/juridique/commission-securite`,
+  `/admin/parametres/juridique`.
+- Les franchises ne sont visibles que du siège juridique, de la direction et de l'administrateur ; un HQ_TECH n'a pas
+  accès au module. Matrice des transitions : `packages/shared/src/legal.ts`.
+- Hypothèses appliquées : `docs/06-questions-ouvertes.md`, E3 et E10 à E14.
 
 ## Commandes
 

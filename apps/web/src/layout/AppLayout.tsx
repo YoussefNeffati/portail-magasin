@@ -42,6 +42,9 @@ export function AppLayout() {
                 'hr.inspection.view',
                 'hr.inspection.process',
               ) && <NavLink to="/rh">RH</NavLink>}
+              {hasPermission('legal.declare', 'legal.view', 'legal.edit', 'legal.analytics') && (
+                <NavLink to="/juridique">Juridique</NavLink>
+              )}
               <NavLink to="/referentiels">Référentiels</NavLink>
               {hasPermission('users.manage', 'users.manage.limited') && (
                 <NavLink to="/admin/utilisateurs">Comptes</NavLink>

@@ -50,10 +50,13 @@ Informatique → Informatique ; Finance → Flux financier ; Consultation → Te
 | `hr.inspection.declare` | Déclarer une visite de l'inspection du travail | store, mrdr |
 | `hr.inspection.view` | Consulter les visites | mrdr, hq RH, admin |
 | `hr.inspection.process` | Assurer le suivi RH des visites (clé ajoutée, E9) | hq RH, admin |
+| `legal.declare` | Déclarer (contrôle, TIAC, sinistre) ; suivre ses déclarations (E3) ; commission de sécurité | store, mrdr |
+| `legal.view` | Consulter les dossiers juridiques de son périmètre (lecture) | mrdr, hq Juridique, direction, admin |
+| `legal.edit` | Traiter les dossiers (statuts, montants) ; voir les franchises | hq Juridique, direction, admin |
+| `legal.analytics` | Analyses juridiques (siège hors consultation) | hq Juridique, direction, admin |
 | `admin` | Administration du portail | admin |
 
 À ajouter pour les autres modules, sur le même modèle (un droit par action, pas par écran) :
-`legal.declare`, `legal.edit`, `legal.analytics`,
 `content.edit`, `users.manage`.
 
 Les droits par profil sont **modifiables par l'administrateur** (table `PermissionGrant`) et ont des valeurs par

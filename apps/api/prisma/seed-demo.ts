@@ -309,6 +309,12 @@ const accounts: AccountSeed[] = [
     entities: [entityA.id, entityB.id],
   },
   {
+    email: 'juridique@example.test',
+    firstName: 'Juridique',
+    role: 'HQ_LEGAL',
+    entities: [entityA.id, entityB.id],
+  },
+  {
     email: 'finance@example.test',
     firstName: 'Finance',
     role: 'HQ_FINANCE',
@@ -943,6 +949,156 @@ if (
     });
   }
   out('  RH : 12 demandes de sanction et 3 visites d’inspection (DÉMO, fictives)');
+}
+
+// ─── Juridique : contrôles, TIAC, sinistres et commission de sécurité (DÉMO) ──────────────────
+for (const entity of [entityA, entityB]) {
+  const key = `legal.recipients@${entity.id}`;
+  await prisma.setting.upsert({
+    where: { key },
+    create: { key, value: [`juridique.${entity.code.toLowerCase()}@example.test`] },
+    update: {},
+  });
+}
+if (
+  (await prisma.legalCase.count({
+    where: { storeId: { in: stores.map((store) => store.id) } },
+  })) === 0
+) {
+  const cases = [
+    { kind: 'HYGIENE', status: 'DECLARED' },
+    { kind: 'HYGIENE', status: 'FORMAL_NOTICE' },
+    { kind: 'HYGIENE', status: 'CLOSED' },
+    { kind: 'TIAC', status: 'ANALYSIS' },
+    { kind: 'TIAC', status: 'CLOSED' },
+    { kind: 'CLAIM', status: 'DECLARED', claimType: 'WATER_DAMAGE' },
+    { kind: 'CLAIM', status: 'SENT_TO_INSURER', claimType: 'THEFT' },
+    { kind: 'CLAIM', status: 'COMPENSATED', claimType: 'COLD' },
+    { kind: 'CLAIM', status: 'DEDUCTIBLE_NO_ACTION', claimType: 'GLASS' },
+    { kind: 'CLAIM', status: 'CLOSED', claimType: 'BODILY_INJURY' },
+  ] as const;
+  const prefixes = { HYGIENE: 'DDPP', TIAC: 'TIAC', CLAIM: 'SIN' } as const;
+  for (const [index, item] of cases.entries()) {
+    const store = stores[index % stores.length];
+    if (!store) continue;
+    const date = new Date(Date.now() - (index * 11 + 3) * 86_400_000);
+    const day = new Date(`${date.toISOString().slice(0, 10)}T00:00:00Z`);
+    const claimType = 'claimType' in item ? item.claimType : 'OTHER';
+    await prisma.$transaction(async (tx) => {
+      const number = await nextNumber(tx, prefixes[item.kind], date.getUTCFullYear(), 4);
+      const created = await tx.legalCase.create({
+        data: {
+          number,
+          kind: item.kind,
+          storeId: store.id,
+          status: item.status,
+          eventDate: day,
+          createdById: adminUser.id,
+          declarantName: 'Prénom DÉMO',
+          declarantRole: 'Directeur (DÉMO)',
+          viaSharedAccount: true,
+          ...(item.status === 'COMPENSATED' || item.status === 'CLOSED'
+            ? { compensationCents: item.kind === 'CLAIM' ? 85_000 + index * 1000 : null }
+            : {}),
+          ...(item.kind === 'CLAIM' ? { deductibleCents: 30_000 } : {}),
+          ...(item.status === 'DEDUCTIBLE_NO_ACTION'
+            ? { closureReason: '[DÉMO] Montant sous la franchise.' }
+            : {}),
+          ...(item.status === 'CLOSED'
+            ? { closedAt: new Date(date.getTime() + 20 * 86_400_000) }
+            : {}),
+          createdAt: date,
+          ...(item.kind === 'HYGIENE'
+            ? {
+                hygiene: {
+                  create: {
+                    authority: index % 2 ? 'DGCCRF' : 'DDPP',
+                    inspectorName: 'Inspecteur DÉMO',
+                    controlTypes: ['HYGIENE', 'CONSUMER_DATES'],
+                    productsWithdrawn: '[DÉMO] Produits fictifs retirés.',
+                    documentsReceived:
+                      item.status === 'FORMAL_NOTICE' ? ['FORMAL_NOTICE'] : ['REPORT'],
+                    announcedLevel: ['GOOD', 'TO_IMPROVE', 'VERY_GOOD'][index % 3] ?? 'GOOD',
+                  },
+                },
+              }
+            : item.kind === 'TIAC'
+              ? {
+                  tiac: {
+                    create: {
+                      affectedCount: 2 + index,
+                      suspectedProducts: '[DÉMO] Plat préparé fictif.',
+                      productsSetAside: true,
+                      description: '[DÉMO] Situation fictive.',
+                    },
+                  },
+                }
+              : {
+                  claim: {
+                    create: {
+                      claimType,
+                      circumstances: '[DÉMO] Circonstances fictives.',
+                      estimatedAmountCents: 120_000,
+                      ...(claimType === 'BODILY_INJURY'
+                        ? {
+                            victimCategory: 'CUSTOMER',
+                            injuryNature: '[DÉMO] Chute fictive.',
+                            emergencyServicesCalled: false,
+                            witnessesPresent: true,
+                          }
+                        : {}),
+                    },
+                  },
+                }),
+        },
+      });
+      await tx.legalEvent.createMany({
+        data: [
+          {
+            caseId: created.id,
+            type: 'DECLARED',
+            status: 'DECLARED',
+            authorLabel: `Magasin ${store.gescode}`,
+            visibleToStore: true,
+            createdAt: date,
+          },
+          ...(item.status === 'DECLARED'
+            ? []
+            : [
+                {
+                  caseId: created.id,
+                  type: 'STATUS',
+                  status: item.status,
+                  authorLabel: 'Juridique DÉMO',
+                  visibleToStore: true,
+                  createdAt: new Date(date.getTime() + 86_400_000),
+                },
+                {
+                  caseId: created.id,
+                  type: 'NOTE',
+                  text: '[DÉMO] Note interne fictive.',
+                  authorLabel: 'Juridique DÉMO',
+                  visibleToStore: false,
+                  createdAt: new Date(date.getTime() + 86_400_000),
+                },
+              ]),
+        ],
+      });
+    });
+  }
+  for (const [index, store] of stores.slice(0, 3).entries()) {
+    await prisma.safetyCommissionAction.create({
+      data: {
+        storeId: store.id,
+        commissionDate: new Date(Date.now() - 60 * 86_400_000),
+        action: `[DÉMO] Action fictive n° ${String(index + 1)} : vérifier les issues de secours.`,
+        dueDate: new Date(Date.now() + (index - 1) * 20 * 86_400_000),
+        status: index === 2 ? 'DONE' : 'TODO',
+        createdById: adminUser.id,
+      },
+    });
+  }
+  out('  juridique : 10 déclarations et 3 actions de commission de sécurité (DÉMO, fictives)');
 }
 
 out();

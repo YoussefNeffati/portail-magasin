@@ -60,10 +60,10 @@ model Store {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  legalEntity     LegalEntity            @relation(fields: [legalEntityId], references: [id])
+  legalEntity     LegalEntity              @relation(fields: [legalEntityId], references: [id])
   interventions   InterventionRequest[]
-  regionalManager Person?                @relation("StoreRegionalManager", fields: [regionalManagerId], references: [id])
-  hrOfficer       Person?                @relation("StoreHrOfficer", fields: [hrOfficerId], references: [id])
+  regionalManager Person?                  @relation("StoreRegionalManager", fields: [regionalManagerId], references: [id])
+  hrOfficer       Person?                  @relation("StoreHrOfficer", fields: [hrOfficerId], references: [id])
   userAccesses    UserStoreAccess[]
   equipment       Equipment[]
   discrepancies   CashDiscrepancy[]
@@ -71,6 +71,8 @@ model Store {
   financeAudits   FinanceAudit[]
   sanctions       DisciplinaryRequest[]
   inspections     LaborInspectionVisit[]
+  legalCases      LegalCase[]
+  safetyActions   SafetyCommissionAction[]
 
   @@index([legalEntityId])
   @@index([regionalManagerId])
@@ -1038,6 +1040,161 @@ model InspectionFollowUp {
   visit LaborInspectionVisit @relation(fields: [visitId], references: [id])
 
   @@index([visitId])
+}
+
+// ─── Juridique (phase 6) ────────────────────────────────────────────────────────────────────────
+
+enum LegalKind {
+  HYGIENE
+  TIAC
+  CLAIM
+}
+
+enum LegalStatus {
+  DECLARED
+  FILE_OPENED
+  FORMAL_NOTICE
+  FOLLOW_UP_VISIT
+  ANALYSIS
+  COLLECTING_DOCUMENTS
+  BAILIFF_REPORT
+  SENT_TO_INSURER
+  COMPENSATED
+  DEDUCTIBLE_NO_ACTION
+  CLOSED
+}
+
+/// Dossier juridique commun (contrôle, TIAC, sinistre) : numéro, magasin, statut, chronologie.
+model LegalCase {
+  id                String      @id @default(uuid()) @db.Uuid
+  number            String      @unique
+  kind              LegalKind
+  storeId           String      @db.Uuid
+  status            LegalStatus @default(DECLARED)
+  eventDate         DateTime    @db.Date
+  createdById       String      @db.Uuid
+  declarantName     String?
+  declarantRole     String?
+  viaSharedAccount  Boolean     @default(false)
+  insurerReference  String?
+  /// Montants en centimes ; la franchise n'est jamais servie à un magasin ni à un MR/DR.
+  compensationCents Int?
+  deductibleCents   Int?
+  bailiffReport     Boolean     @default(false)
+  closureReason     String?
+  closedAt          DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  store       Store                @relation(fields: [storeId], references: [id])
+  hygiene     HygieneInspection?
+  tiac        FoodPoisoningReport?
+  claim       InsuranceClaim?
+  events      LegalEvent[]
+  attachments LegalAttachment[]
+
+  @@index([storeId, kind, status, createdAt])
+  @@index([kind, createdAt])
+}
+
+model HygieneInspection {
+  caseId            String   @id @db.Uuid
+  authority         String
+  authorityOther    String?
+  inspectorName     String
+  controlTypes      String[]
+  productsWithdrawn String?
+  documentsReceived String[]
+  announcedLevel    String
+  comment           String?
+
+  case LegalCase @relation(fields: [caseId], references: [id])
+}
+
+model FoodPoisoningReport {
+  caseId            String  @id @db.Uuid
+  affectedCount     Int
+  suspectedProducts String
+  productsSetAside  Boolean
+  description       String
+
+  case LegalCase @relation(fields: [caseId], references: [id])
+}
+
+model InsuranceClaim {
+  caseId                  String   @id @db.Uuid
+  claimType               String
+  circumstances           String
+  estimatedAmountCents    Int?
+  policeReportFiled       Boolean  @default(false)
+  /// Sinistre corporel : catégorie de victime seulement, jamais d'identité (E12).
+  victimCategory          String?
+  injuryNature            String?
+  emergencyServicesCalled Boolean?
+  witnessesPresent        Boolean?
+
+  case LegalCase @relation(fields: [caseId], references: [id])
+}
+
+/// Chronologie : visible du magasin ou interne au juridique (deux routes distinctes).
+model LegalEvent {
+  id             String       @id @default(uuid()) @db.Uuid
+  caseId         String       @db.Uuid
+  type           String
+  status         LegalStatus?
+  authorId       String?      @db.Uuid
+  authorLabel    String
+  declarantName  String?
+  declarantRole  String?
+  text           String?
+  visibleToStore Boolean
+  createdAt      DateTime     @default(now())
+
+  case LegalCase @relation(fields: [caseId], references: [id])
+
+  @@index([caseId, visibleToStore, createdAt])
+}
+
+model LegalAttachment {
+  id           String     @id @default(uuid()) @db.Uuid
+  caseId       String     @db.Uuid
+  storageKey   String     @unique
+  fileName     String
+  contentType  String
+  size         Int
+  sha256       String
+  scanStatus   ScanStatus
+  uploadedById String     @db.Uuid
+  createdAt    DateTime   @default(now())
+
+  case LegalCase @relation(fields: [caseId], references: [id])
+
+  @@index([caseId])
+}
+
+enum SafetyActionStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+/// Action d'un magasin issue d'une commission de sécurité (échéance, statut).
+model SafetyCommissionAction {
+  id             String             @id @default(uuid()) @db.Uuid
+  storeId        String             @db.Uuid
+  commissionDate DateTime           @db.Date
+  action         String
+  dueDate        DateTime           @db.Date
+  status         SafetyActionStatus @default(TODO)
+  lastComment    String?
+  updatedBy      String?
+  createdById    String             @db.Uuid
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  store Store @relation(fields: [storeId], references: [id])
+
+  @@index([storeId, status, dueDate])
 }
 
 // ─── Transverses ────────────────────────────────────────────────────────────────────────────────

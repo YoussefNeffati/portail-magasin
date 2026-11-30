@@ -4,6 +4,7 @@ import { AppLayout } from './layout/AppLayout';
 import { AuditPage } from './pages/admin/AuditPage';
 import { FinanceSettingsPage } from './pages/admin/FinanceSettingsPage';
 import { HrSettingsPage, PersonRightsPage } from './pages/admin/HrSettingsPage';
+import { LegalSettingsPage } from './pages/admin/LegalSettingsPage';
 import { InterventionSettingsPage } from './pages/admin/InterventionSettingsPage';
 import { UserCreatePage } from './pages/admin/UserCreatePage';
 import { UserDetailPage } from './pages/admin/UserDetailPage';
@@ -26,6 +27,16 @@ import { DiscrepancyCreatePage } from './pages/finance/DiscrepancyCreatePage';
 import { FinanceHome } from './pages/finance/FinanceHome';
 import { SafeFundDetailPage, SafeFundsPage } from './pages/finance/SafeFundsPage';
 import { HomePage } from './pages/HomePage';
+import {
+  LegalAnalyticsPage,
+  LegalCasePage,
+  LegalCasesPage,
+  MyLegalCasePage,
+  MyLegalCasesPage,
+} from './pages/legal/LegalCasesPage';
+import { LegalDeclarePage } from './pages/legal/LegalDeclarePage';
+import { LegalHome } from './pages/legal/LegalNav';
+import { SafetyActionsPage } from './pages/legal/SafetyActionsPage';
 import { HrHome } from './pages/hr/HrHome';
 import {
   HrStatsPage,
@@ -522,6 +533,98 @@ export function AppRoutes() {
             <RequireAuth>
               <RequirePermission permissions={['admin']}>
                 <PersonRightsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="juridique"
+          element={
+            <RequireAuth>
+              <RequirePermission
+                permissions={['legal.declare', 'legal.view', 'legal.edit', 'legal.analytics']}
+              >
+                <LegalHome />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="juridique/declarer"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['legal.declare']}>
+                <LegalDeclarePage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="juridique/mes-declarations"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['legal.declare']}>
+                <MyLegalCasesPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="juridique/mes-declarations/:id"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['legal.declare']}>
+                <MyLegalCasePage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="juridique/dossiers"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['legal.view', 'legal.edit']}>
+                <LegalCasesPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="juridique/dossiers/:id"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['legal.view', 'legal.edit']}>
+                <LegalCasePage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="juridique/analyses"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['legal.analytics']}>
+                <LegalAnalyticsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="juridique/commission-securite"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['legal.declare', 'legal.view', 'legal.edit']}>
+                <SafetyActionsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="admin/parametres/juridique"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['admin']}>
+                <LegalSettingsPage />
               </RequirePermission>
             </RequireAuth>
           }

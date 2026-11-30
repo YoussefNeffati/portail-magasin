@@ -40,6 +40,10 @@ const AUDIT_DEFAULTS: AuditSettings = {
   storeSeesActionPlans: false,
 };
 
+export function legalRecipientsKey(legalEntityId: string): string {
+  return `legal.recipients@${legalEntityId}`;
+}
+
 export function hrRecipientsKey(legalEntityId: string): string {
   return `hr.recipients@${legalEntityId}`;
 }
@@ -216,6 +220,13 @@ export class SettingsService {
 
   async hrRecipients(legalEntityId: string, db: Db = this.prisma): Promise<string[]> {
     const value = await this.getJson(hrRecipientsKey(legalEntityId), db);
+    return Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === 'string' && item !== '')
+      : [];
+  }
+
+  async legalRecipients(legalEntityId: string, db: Db = this.prisma): Promise<string[]> {
+    const value = await this.getJson(legalRecipientsKey(legalEntityId), db);
     return Array.isArray(value)
       ? value.filter((item): item is string => typeof item === 'string' && item !== '')
       : [];

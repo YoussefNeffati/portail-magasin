@@ -42,6 +42,13 @@ const MATRIX: Readonly<Record<Permission, readonly Role[]>> = {
   'hr.inspection.declare': ['STORE', 'MRDR'],
   'hr.inspection.view': ['MRDR', 'HQ_HR', 'ADMIN'],
   'hr.inspection.process': ['HQ_HR', 'ADMIN'],
+  // Juridique (phase 6, docs/04) : modification par le siège juridique, la direction et
+  // l'administrateur ; lecture des MR/DR dans leur périmètre ; le magasin déclare et suit ses
+  // propres déclarations (E3) ; analyses réservées au siège juridique (hors consultation).
+  'legal.declare': ['STORE', 'MRDR'],
+  'legal.view': ['MRDR', 'HQ_LEGAL', 'DIRECTION', 'ADMIN'],
+  'legal.edit': ['HQ_LEGAL', 'DIRECTION', 'ADMIN'],
+  'legal.analytics': ['HQ_LEGAL', 'DIRECTION', 'ADMIN'],
   admin: ['ADMIN'],
   'users.manage': ['ADMIN'],
   // Accordé personnellement au compte DRH (UserPermissionGrant), jamais à un profil entier.
