@@ -36,11 +36,17 @@ Informatique → Informatique ; Finance → Flux financier ; Consultation → Te
 | `inv.view` / `inv.edit` | Inventaire du matériel | view : hq, consult, mrdr, direction, admin ; edit : hq, admin |
 | `presta.edit` | Gérer les prestataires | hq, admin |
 | `org.edit` | Modifier l'organigramme | direction, admin |
+| `finance.discrepancy.create` | Déclarer un écart de caisse | store, mrdr, finance, admin (hypothèse D5) |
+| `finance.discrepancy.view` | Suivre les écarts de caisse | mrdr, finance, direction, admin |
+| `finance.safefund.view` | Consulter le fonds de coffre (magasin : référence seule) | store, mrdr, finance, direction, admin |
+| `finance.safefund.edit` | Gérer le fonds de coffre | finance, admin |
+| `finance.audit.view` | Consulter les audits (magasin : audits validés) | store, mrdr, finance, direction, admin |
+| `finance.audit.create` | Réaliser un audit, gérer ses plans d'action | mrdr, finance, admin |
+| `finance.audit.model.edit` | Modifier le modèle d'audit | finance, admin |
 | `admin` | Administration du portail | admin |
 
 À ajouter pour les autres modules, sur le même modèle (un droit par action, pas par écran) :
-`finance.discrepancy.create`, `finance.discrepancy.view`, `finance.safefund.edit`, `finance.audit.create`,
-`finance.audit.model.edit`, `hr.sanction.create`, `hr.sanction.process`, `hr.sanction.stats`,
+`hr.sanction.create`, `hr.sanction.process`, `hr.sanction.stats`,
 `hr.inspection.declare`, `hr.inspection.view`, `legal.declare`, `legal.edit`, `legal.analytics`,
 `content.edit`, `users.manage`.
 
