@@ -29,7 +29,7 @@ export default defineConfig({
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'] },
-      testIgnore: /(auth|referentials|interventions|finance)\.spec\.ts/,
+      testIgnore: /(auth|referentials|interventions|finance|hr)\.spec\.ts/,
     },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
   ],
