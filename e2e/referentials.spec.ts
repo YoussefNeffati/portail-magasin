@@ -33,13 +33,11 @@ test('import de l’inventaire : modèle, prévisualisation, confirmation, puis 
     .selectOption({ label: 'Inventaire du matériel' });
 
   // Un fichier qui n'est pas un classeur est refusé, sans rien importer.
-  await page
-    .getByLabel(/Fichier Excel/)
-    .setInputFiles({
-      name: 'faux.xlsx',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('Gescode;Type'),
-    });
+  await page.getByLabel(/Fichier Excel/).setInputFiles({
+    name: 'faux.xlsx',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Gescode;Type'),
+  });
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
   await expect(page.getByRole('alert')).toContainText('n’est pas un classeur Excel');
 
