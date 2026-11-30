@@ -11,7 +11,7 @@ datasource db {
   provider = "postgresql"
 }
 
-// ─── Référentiels minimaux (complétés en phase 2) ───────────────────────────────────────────────
+// ─── Référentiels (phase 2) ─────────────────────────────────────────────────────────────────────
 
 enum Banner {
   FRANPRIX
@@ -26,24 +26,204 @@ model LegalEntity {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  stores       Store[]
-  userAccesses UserEntityAccess[]
+  stores           Store[]
+  userAccesses     UserEntityAccess[]
+  people           Person[]
+  providers        Provider[]
+  providerContacts ProviderContact[]
+  dispatchEmails   ProviderDispatchEmail[]
 }
 
 model Store {
-  id            String   @id @default(uuid()) @db.Uuid
-  gescode       String   @unique
-  name          String
-  banner        Banner
-  legalEntityId String   @db.Uuid
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                    String    @id @default(uuid()) @db.Uuid
+  gescode               String    @unique
+  name                  String
+  tradeName             String?
+  banner                Banner
+  legalEntityId         String    @db.Uuid
+  addressLine           String?
+  postalCode            String?
+  city                  String?
+  phone                 String?
+  /// E-mail du magasin, normalisé en minuscules.
+  email                 String?
+  openingHours          String?
+  /// MR du magasin (organigramme) : alimente le périmètre des comptes MRDR.
+  regionalManagerId     String?   @db.Uuid
+  hrOfficerId           String?   @db.Uuid
+  mutualInsuranceScheme String?
+  collectiveAgreement   String?
+  /// Magasin inactif (cession, fermeture) : données conservées, accès coupés.
+  isActive              Boolean   @default(true)
+  deactivatedAt         DateTime?
+  deactivationReason    String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
-  legalEntity  LegalEntity       @relation(fields: [legalEntityId], references: [id])
-  userAccesses UserStoreAccess[]
+  legalEntity     LegalEntity       @relation(fields: [legalEntityId], references: [id])
+  regionalManager Person?           @relation("StoreRegionalManager", fields: [regionalManagerId], references: [id])
+  hrOfficer       Person?           @relation("StoreHrOfficer", fields: [hrOfficerId], references: [id])
+  userAccesses    UserStoreAccess[]
+  equipment       Equipment[]
 
   @@index([legalEntityId])
+  @@index([regionalManagerId])
+  @@index([isActive])
+}
+
+/// Rôle dans l'organigramme (distinct du rôle d'accès d'un compte, docs/02).
+enum PersonRole {
+  /// Manager régional.
+  REGIONAL_MANAGER
+  /// Directeur régional (directeur d'exploitation côté Monop').
+  REGIONAL_DIRECTOR
+  /// Chargé(e) RH rattaché(e) à des magasins.
+  HR_OFFICER
+  /// Contact du siège.
+  HEADQUARTERS
+}
+
+/// Personne de l'organigramme. N'a pas forcément de compte (docs/02).
+model Person {
+  id            String     @id @default(uuid()) @db.Uuid
+  firstName     String
+  lastName      String
+  role          PersonRole
+  jobTitle      String?
+  /// Normalisé en minuscules ; unique quand il est renseigné.
+  email         String?    @unique
+  phone         String?
+  banner        Banner?
+  /// Obligatoire pour un MR ou un DR (une seule entité, docs/03 règle 11).
+  legalEntityId String?    @db.Uuid
+  /// Pour un MR : son DR.
+  managerId     String?    @db.Uuid
+  isActive      Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  legalEntity   LegalEntity? @relation(fields: [legalEntityId], references: [id])
+  manager       Person?      @relation("PersonManager", fields: [managerId], references: [id])
+  reports       Person[]     @relation("PersonManager")
+  managedStores Store[]      @relation("StoreRegionalManager")
+  hrStores      Store[]      @relation("StoreHrOfficer")
+  user          User?
+
+  @@index([role])
+  @@index([managerId])
+  @@index([legalEntityId])
+}
+
+enum ProviderService {
+  TECHNICAL
+  IT
+}
+
+/// Prestataire. `legalEntityId` vide = partagé entre les entités (hypothèse B6).
+model Provider {
+  id            String          @id @default(uuid()) @db.Uuid
+  name          String
+  service       ProviderService
+  specialties   String[]
+  phone         String?
+  notes         String?
+  legalEntityId String?         @db.Uuid
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  legalEntity    LegalEntity?            @relation(fields: [legalEntityId], references: [id])
+  contacts       ProviderContact[]
+  dispatchEmails ProviderDispatchEmail[]
+
+  @@index([service])
+  @@index([legalEntityId])
+}
+
+model ProviderContact {
+  id            String  @id @default(uuid()) @db.Uuid
+  providerId    String  @db.Uuid
+  name          String
+  role          String?
+  email         String?
+  phone         String?
+  /// Vide = contact valable pour toutes les entités du prestataire.
+  legalEntityId String? @db.Uuid
+
+  provider    Provider     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  legalEntity LegalEntity? @relation(fields: [legalEntityId], references: [id])
+
+  @@index([providerId])
+}
+
+/// Adresse d'envoi des bons d'intervention (docs/04), éventuellement propre à une entité.
+model ProviderDispatchEmail {
+  id            String  @id @default(uuid()) @db.Uuid
+  providerId    String  @db.Uuid
+  email         String
+  legalEntityId String? @db.Uuid
+
+  provider    Provider     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  legalEntity LegalEntity? @relation(fields: [legalEntityId], references: [id])
+
+  @@index([providerId])
+}
+
+enum EquipmentCondition {
+  IN_SERVICE
+  FAULTY
+  OUT_OF_SERVICE
+  REMOVED
+}
+
+/// Inventaire du matériel d'un magasin.
+model Equipment {
+  id             String             @id @default(uuid()) @db.Uuid
+  storeId        String             @db.Uuid
+  type           String
+  brand          String?
+  model          String?
+  serialNumber   String?
+  condition      EquipmentCondition @default(IN_SERVICE)
+  location       String?
+  installedAt    DateTime?          @db.Date
+  warrantyEndsAt DateTime?          @db.Date
+  notes          String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  store Store @relation(fields: [storeId], references: [id])
+
+  @@index([storeId])
+}
+
+enum ImportKind {
+  STORES
+  PEOPLE
+  PROVIDERS
+  EQUIPMENT
+}
+
+enum ImportStatus {
+  PREVIEWED
+  APPLIED
+}
+
+/// Import en deux temps : prévisualisation enregistrée, rien n'est écrit avant confirmation.
+model ImportBatch {
+  id          String       @id @default(uuid()) @db.Uuid
+  kind        ImportKind
+  status      ImportStatus @default(PREVIEWED)
+  fileName    String
+  createdById String       @db.Uuid
+  createdAt   DateTime     @default(now())
+  expiresAt   DateTime
+  appliedAt   DateTime?
+  /// Lignes analysées (valeurs normalisées) et erreurs ligne par ligne.
+  rows        Json
+  errorCount  Int
+
+  @@index([createdById])
 }
 
 // ─── Identité et droits ─────────────────────────────────────────────────────────────────────────
@@ -76,36 +256,38 @@ enum Space {
 }
 
 model User {
-  id   String   @id @default(uuid()) @db.Uuid
-  kind UserKind
+  id        String   @id @default(uuid()) @db.Uuid
+  kind      UserKind
   /// Identifiant de connexion normalisé : e-mail en minuscules (personne) ou Gescode (compte magasin).
-  login     String  @unique
+  login     String   @unique
   firstName String?
   lastName  String?
   role      Role
-  isActive  Boolean @default(true)
+  isActive  Boolean  @default(true)
 
   /// Argon2id. Nul tant qu'une personne n'a pas activé son compte.
   passwordHash      String?
   passwordChangedAt DateTime?
   /// Renouvellement du code d'un compte magasin.
-  secretRotatedAt DateTime?
+  secretRotatedAt   DateTime?
 
   /// Secret TOTP chiffré (AES-256-GCM). Personnes uniquement.
   mfaSecretEnc        String?
   mfaPendingSecretEnc String?
   mfaEnabledAt        DateTime?
   /// Dernier pas TOTP accepté : empêche de rejouer un code.
-  mfaLastStep BigInt?
+  mfaLastStep         BigInt?
 
   /// Échecs de connexion consécutifs (affichage, alerte des comptes magasin).
-  failedAttempts      Int       @default(0)
-  failureAlertSentAt  DateTime?
-  lastLoginAt         DateTime?
-  deactivatedAt       DateTime?
-  createdById         String?   @db.Uuid
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  failedAttempts     Int       @default(0)
+  failureAlertSentAt DateTime?
+  lastLoginAt        DateTime?
+  deactivatedAt      DateTime?
+  createdById        String?   @db.Uuid
+  /// Fiche de l'organigramme d'un compte MRDR : son périmètre en est calculé.
+  personId           String?   @unique @db.Uuid
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   sessions         Session[]
   authTokens       AuthToken[]
@@ -114,6 +296,7 @@ model User {
   entityAccesses   UserEntityAccess[]
   spaceAccesses    UserSpaceAccess[]
   permissionGrants UserPermissionGrant[]
+  person           Person?               @relation(fields: [personId], references: [id])
 
   @@index([role])
 }
@@ -246,21 +429,21 @@ enum AuditOutcome {
 }
 
 model AuditLog {
-  id           BigInt       @id @default(autoincrement())
-  occurredAt   DateTime     @default(now())
-  actorUserId  String?      @db.Uuid
+  id            BigInt       @id @default(autoincrement())
+  occurredAt    DateTime     @default(now())
+  actorUserId   String?      @db.Uuid
   /// Identifiant de l'auteur au moment des faits (le compte peut changer ensuite).
-  actorLabel   String?
-  action       String
-  resourceType String?
-  resourceId   String?
-  outcome      AuditOutcome
-  ip           String?
-  userAgent    String?
+  actorLabel    String?
+  action        String
+  resourceType  String?
+  resourceId    String?
+  outcome       AuditOutcome
+  ip            String?
+  userAgent     String?
   correlationId String?
-  before       Json?
-  after        Json?
-  metadata     Json?
+  before        Json?
+  after         Json?
+  metadata      Json?
 
   @@index([occurredAt])
   @@index([actorUserId, occurredAt])
