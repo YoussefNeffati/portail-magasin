@@ -108,7 +108,9 @@ describe('dépôt depuis un compte magasin', () => {
       declarant: { firstName: 'Prénom', lastName: 'Directeur', jobTitle: 'Directeur' },
     });
     // Vue magasin : le statut, jamais le détail du dossier (pas d'appel au détail).
-    expect(screen.getByText(/Le détail du dossier est traité par la RH/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Le détail du dossier est traité par la RH/),
+    ).toBeInTheDocument();
     expect(calls.some((call) => call.path === `/hr/sanctions/${ID}`)).toBe(false);
   });
 
