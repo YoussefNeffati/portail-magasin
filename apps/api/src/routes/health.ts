@@ -9,14 +9,18 @@ export interface HealthRoutesOptions {
 
 /** Sondes d'exploitation. Elles ne renvoient aucune donnée sensible (ni version, ni détail d'erreur). */
 export const healthRoutes: FastifyPluginCallbackZod<HealthRoutesOptions> = (app, options, done) => {
-  app.get('/health', { schema: { response: { 200: healthResponseSchema } } }, (_request, reply) => {
-    void reply.header('cache-control', 'no-store');
-    return { status: 'ok' as const };
-  });
+  app.get(
+    '/health',
+    { config: { access: { public: true } }, schema: { response: { 200: healthResponseSchema } } },
+    (_request, reply) => {
+      void reply.header('cache-control', 'no-store');
+      return { status: 'ok' as const };
+    },
+  );
 
   app.get(
     '/ready',
-    { schema: { response: { 200: readyResponseSchema } } },
+    { config: { access: { public: true } }, schema: { response: { 200: readyResponseSchema } } },
     async (_request, reply) => {
       void reply.header('cache-control', 'no-store');
       if (!(await options.database.isReachable())) {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import { CORRELATION_ID_HEADER, configureFrenchValidationMessages } from '@portail/shared';
 import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } from 'fastify';
@@ -9,15 +10,25 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Adapters } from './adapters/index.js';
 import type { AppConfig } from './config/env.js';
+import { auditRoutes } from './audit/routes.js';
+import { authRoutes } from './auth/routes.js';
 import type { DatabaseHealth } from './db.js';
 import { errorBody, handleError } from './error-handler.js';
+import type { PrismaClient } from './generated/prisma/client.js';
+import { registerAccessControl, type RegisteredRoute } from './policy/access.js';
 import { healthRoutes } from './routes/health.js';
+import { createServices, type AppServices } from './services.js';
 import { isWebNavigation, registerWebApp } from './static.js';
+import { storeRoutes } from './stores/routes.js';
+import { userAdminRoutes } from './users/routes.js';
 
 export interface AppDependencies {
   config: AppConfig;
   database: DatabaseHealth;
+  prisma: PrismaClient;
   adapters: Adapters;
+  /** Routes supplémentaires (tests) enregistrées avant le démarrage, sous le contrôle d'accès. */
+  extraRoutes?: (app: FastifyInstance, services: AppServices) => void;
   /** Logger pino partagé avec les adaptateurs ; absent dans les tests (logs désactivés). */
   logger?: FastifyBaseLogger;
   /** Dossier du front compilé à servir ; absent en développement (Vite sert le front). */
@@ -27,6 +38,9 @@ export interface AppDependencies {
 declare module 'fastify' {
   interface FastifyInstance {
     adapters: Adapters;
+    services: AppServices;
+    /** Routes et déclarations d'accès, figées au démarrage (tests de contrat et de périmètre). */
+    routeRegistry: RegisteredRoute[];
   }
 }
 
@@ -55,6 +69,11 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
   app.addHook('onRequest', async (request, reply) => {
     void reply.header(CORRELATION_ID_HEADER, request.id);
+    // Fonctions de l'appareil : appareil photo autorisé pour le portail lui-même (photos jointes).
+    void reply.header(
+      'permissions-policy',
+      'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+    );
   });
 
   const https = config.APP_BASE_URL.startsWith('https://');
@@ -83,7 +102,24 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
   app.setErrorHandler(handleError);
 
+  const services = createServices(config, deps.prisma, deps.adapters, app.log);
+  app.decorate('services', services);
+  await app.register(cookie);
+  const registry = registerAccessControl(app, {
+    prisma: deps.prisma,
+    sessions: services.sessions,
+    audit: services.audit,
+    allowedOrigin: new URL(config.APP_BASE_URL).origin,
+    secureCookies: services.cookie.secure,
+  });
+  app.decorate('routeRegistry', registry);
+
   await app.register(healthRoutes, { database: deps.database });
+  await app.register(authRoutes, { services });
+  await app.register(storeRoutes, { services });
+  await app.register(userAdminRoutes, { services });
+  await app.register(auditRoutes, { services });
+  deps.extraRoutes?.(app, services);
 
   if (deps.webDistPath) {
     await registerWebApp(app, deps.webDistPath);

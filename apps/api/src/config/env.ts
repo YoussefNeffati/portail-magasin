@@ -6,6 +6,22 @@ const emptyAsUndefined = (value: unknown): unknown =>
 
 const optionalText = z.preprocess(emptyAsUndefined, z.string().trim().min(1).optional());
 
+const intSetting = (defaultValue: number, min: number, max: number) =>
+  z.preprocess(emptyAsUndefined, z.coerce.number().int().min(min).max(max).default(defaultValue));
+
+/** Clé de 32 octets encodée en base64 (chiffrement des secrets TOTP, empreintes poivrées). */
+const encryptionKey = z.preprocess(
+  emptyAsUndefined,
+  z
+    .string()
+    .refine(
+      (value) => /^[A-Za-z0-9+/]+={0,2}$/.test(value) && Buffer.from(value, 'base64').length === 32,
+      'doit être 32 octets encodés en base64 (openssl rand -base64 32)',
+    ),
+);
+
+const ROLE_LIST = /^[A-Z_]+(,[A-Z_]+)*$/;
+
 const envSchema = z
   .object({
     NODE_ENV: z.preprocess(
@@ -23,7 +39,38 @@ const envSchema = z
       emptyAsUndefined,
       z.string().regex(/^postgres(ql)?:\/\/.+/, 'doit être une URL postgresql://'),
     ),
-    MAIL_PROVIDER: z.preprocess(emptyAsUndefined, z.enum(['console', 'graph']).default('console')),
+    MAIL_PROVIDER: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['console', 'file', 'graph']).default('console'),
+    ),
+    /** Dossier des mails écrits par MAIL_PROVIDER=file (développement et tests e2e uniquement). */
+    MAIL_FILE_PATH: z.preprocess(emptyAsUndefined, z.string().min(1).default('./storage/mails')),
+    /** Clé maîtresse (Key Vault en production) : chiffrement des secrets TOTP, poivre des codes. */
+    AUTH_SECRET_KEY: encryptionKey,
+    /** Sessions des comptes personnels. */
+    SESSION_IDLE_MINUTES: intSetting(60, 5, 24 * 60),
+    SESSION_MAX_HOURS: intSetting(12, 1, 24 * 7),
+    /** Sessions des comptes magasin partagés : courtes (12 h maximum, docs/05). */
+    STORE_SESSION_IDLE_MINUTES: intSetting(30, 5, 12 * 60),
+    STORE_SESSION_MAX_HOURS: intSetting(12, 1, 12),
+    /** Rôles soumis à la double authentification (en plus des profils multi-entités). */
+    MFA_REQUIRED_ROLES: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .regex(ROLE_LIST, 'liste de rôles séparés par des virgules')
+        .default('ADMIN,DIRECTION,HQ_HR,HQ_LEGAL,HQ_TECH,HQ_IT,HQ_FINANCE'),
+    ),
+    /** Anti-force brute (docs/05) : échecs avant délai, délais croissants, alerte magasin. */
+    AUTH_ACCOUNT_FAILURE_THRESHOLD: intSetting(5, 1, 100),
+    AUTH_IP_FAILURE_THRESHOLD: intSetting(30, 1, 10_000),
+    AUTH_BLOCK_BASE_SECONDS: intSetting(30, 1, 3600),
+    AUTH_BLOCK_MAX_SECONDS: intSetting(900, 1, 86_400),
+    AUTH_STORE_ALERT_THRESHOLD: intSetting(10, 1, 1000),
+    /** Durée minimale d'une réponse de connexion (masque l'existence du compte). */
+    AUTH_MIN_RESPONSE_MS: intSetting(400, 0, 5000),
+    ACTIVATION_TOKEN_HOURS: intSetting(48, 1, 24 * 7),
+    PASSWORD_RESET_TOKEN_MINUTES: intSetting(30, 5, 24 * 60),
     FILE_STORAGE: z.preprocess(emptyAsUndefined, z.enum(['disk', 'blob']).default('disk')),
     FILE_STORAGE_PATH: z.preprocess(emptyAsUndefined, z.string().min(1).default('./storage')),
     /** Dossier du front compilé, servi par l'API (une seule origine). Par défaut en production : apps/web/dist. */
@@ -48,6 +95,13 @@ const envSchema = z
       ['GRAPH_TENANT_ID', 'GRAPH_CLIENT_ID', 'GRAPH_CLIENT_SECRET'],
       'MAIL_PROVIDER=graph',
     );
+    if (env.NODE_ENV === 'production' && env.MAIL_PROVIDER === 'file') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_PROVIDER'],
+        message: 'file est réservé au développement et aux tests',
+      });
+    }
     requireWhen(
       env.FILE_STORAGE === 'blob',
       ['BLOB_ACCOUNT_URL', 'BLOB_CONTAINER'],

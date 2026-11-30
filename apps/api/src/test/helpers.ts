@@ -1,13 +1,24 @@
+import { describe } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import type { Adapters } from '../adapters/index.js';
-import { buildApp } from '../app.js';
+import type { Adapters, MailMessage } from '../adapters/index.js';
+import { LocalAuthProvider } from '../adapters/auth/local-auth-provider.js';
+import { buildApp, type AppDependencies } from '../app.js';
 import { loadConfig, type AppConfig } from '../config/env.js';
-import type { DatabaseHealth } from '../db.js';
+import { createPrismaClient, type DatabaseHealth } from '../db.js';
+import type { PrismaClient } from '../generated/prisma/client.js';
+
+export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
+
+/** Suite qui exige une vraie base PostgreSQL (toujours exécutée en CI). */
+export const describeDb = describe.skipIf(!TEST_DATABASE_URL);
 
 export const TEST_ENV = {
   NODE_ENV: 'test',
   APP_BASE_URL: 'http://localhost:5173',
-  DATABASE_URL: 'postgresql://test:test@localhost:5432/portail_test',
+  DATABASE_URL: TEST_DATABASE_URL ?? 'postgresql://test:test@localhost:5432/portail_test',
+  // Clé factice, propre aux tests.
+  AUTH_SECRET_KEY: Buffer.alloc(32, 7).toString('base64'),
+  AUTH_MIN_RESPONSE_MS: '0',
 } as const;
 
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {
@@ -18,9 +29,32 @@ export function fakeDatabase(reachable = true): DatabaseHealth {
   return { isReachable: () => Promise.resolve(reachable) };
 }
 
-export function fakeAdapters(): Adapters {
+/** Boîte d'envoi en mémoire : les tests lisent les liens envoyés. */
+export class MemoryMailbox {
+  readonly sent: MailMessage[] = [];
+  readonly name = 'memory';
+  send(message: MailMessage): Promise<void> {
+    this.sent.push(message);
+    return Promise.resolve();
+  }
+  lastTo(address: string): MailMessage | undefined {
+    return this.sent.filter((mail) => mail.to.includes(address)).at(-1);
+  }
+  linkTokenTo(address: string): string | undefined {
+    return this.lastTo(address)?.text.match(/#jeton=([\w-]+)/)?.[1];
+  }
+}
+
+let sharedPrisma: PrismaClient | undefined;
+
+export function testPrisma(): PrismaClient {
+  sharedPrisma ??= createPrismaClient(TEST_ENV.DATABASE_URL);
+  return sharedPrisma;
+}
+
+export function testAdapters(prisma: PrismaClient, mailbox = new MemoryMailbox()): Adapters {
   return {
-    mail: { name: 'fake', send: () => Promise.resolve() },
+    mail: mailbox,
     storage: {
       name: 'fake',
       put: () => Promise.reject(new Error('non utilisé')),
@@ -28,20 +62,30 @@ export function fakeAdapters(): Adapters {
       exists: () => Promise.resolve(false),
       delete: () => Promise.resolve(),
     },
-    auth: {
-      name: 'fake',
-      authenticate: () => Promise.resolve({ ok: false, reason: 'unavailable' }),
-    },
+    auth: new LocalAuthProvider(prisma),
   };
 }
 
-export async function testApp(
-  options: { database?: DatabaseHealth; webDistPath?: string; config?: AppConfig } = {},
-): Promise<FastifyInstance> {
-  return buildApp({
+export interface TestAppOptions {
+  database?: DatabaseHealth;
+  webDistPath?: string;
+  config?: AppConfig;
+  mailbox?: MemoryMailbox;
+  extraRoutes?: AppDependencies['extraRoutes'];
+  logger?: AppDependencies['logger'];
+}
+
+export async function testApp(options: TestAppOptions = {}): Promise<FastifyInstance> {
+  const prisma = testPrisma();
+  const app = await buildApp({
     config: options.config ?? testConfig(),
     database: options.database ?? fakeDatabase(),
-    adapters: fakeAdapters(),
+    prisma,
+    adapters: testAdapters(prisma, options.mailbox),
     webDistPath: options.webDistPath,
+    ...(options.extraRoutes ? { extraRoutes: options.extraRoutes } : {}),
+    ...(options.logger ? { logger: options.logger } : {}),
   });
+  await app.ready();
+  return app;
 }

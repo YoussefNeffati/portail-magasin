@@ -1,6 +1,6 @@
 // Construit l'API en un seul fichier ESM. Les dépendances npm restent externes (installées en
 // production) ; le paquet interne @portail/shared, livré en TypeScript, est intégré au bundle.
-import { readFile } from 'node:fs/promises';
+import { cp, readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -19,3 +19,6 @@ await build({
   external,
   logLevel: 'info',
 });
+
+// Données lues à l'exécution à côté du bundle (voir src/auth/passwords.ts).
+await cp('src/auth/data', 'dist/data', { recursive: true });
