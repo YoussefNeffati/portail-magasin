@@ -51,12 +51,16 @@ Toute table métier a `id`, `createdAt`, `updatedAt`. Les suppressions sont **lo
 - **InterventionRequest** : numéro lisible, magasin, demandeur, service (Technique, Informatique, Juridique –
   Copropriété), type de panne, urgence, description, commentaire, statut, raison, délai, activité, prestataire,
   commentaire siège, montant HT, dates de début/fin, arrivée/départ, qualité du traitement.
-- **InterventionEvent** : chronologie (type, auteur, texte, visible par le magasin ou non).
-- **InterventionAttachment** : photo, devis, facture, bon, avec type et fichier.
-- **Quote**, **Invoice** : montants, références, statut de validation.
-- **PaymentValidation** : étape 1, étape 2, valideur, date, seuils.
-- **WorkOrder** : bon d'intervention (PDF + mail envoyé, destinataires, horodatage, résultat d'envoi).
-- **Reminder** : relances prévues et envoyées.
+  Montants en **centimes entiers** ; numéro unique tiré de la séquence `intervention_number_seq`.
+- **InterventionEvent** : chronologie (type, auteur, déclarant, texte, données, visible par le magasin ou non).
+  **Immuable** : un déclencheur PostgreSQL refuse toute modification ou suppression.
+- **InterventionAttachment** : photo, devis, facture, bon, autre ; nom affiché, type réel vérifié, taille, empreinte
+  SHA-256, résultat de l'analyse antivirus, visibilité magasin, clé de stockage (`FileStorage`).
+- **Quote**, **Invoice** : montants, références, date, pièce jointe, statut (devis).
+- **PaymentValidation** : étape 1 ou 2, valideur, date ; une seule validation par étape et par facture.
+- **WorkOrder** : bon d'intervention (pièce PDF, version du modèle, destinataires, expéditeur, ligne de `MailOutbox`,
+  statut En file / Envoyé / Échec, tentatives, dernière erreur).
+- **Reminder** : relances prévues, échéance, notification envoyée, traitée.
 
 ## Flux financier
 
@@ -92,7 +96,8 @@ Toute table métier a `id`, `createdAt`, `updatedAt`. Les suppressions sont **lo
   demande de sanction, visite, déclaration juridique) : `declarantName`, `declarantRole`, `viaSharedAccount`.
   Obligatoires quand `viaSharedAccount` est vrai.
 - **Notification** : destinataire, type, ressource, lue/non lue.
-- **MailOutbox** : mails à envoyer ou envoyés, avec tentatives et erreurs.
+- **MailOutbox** : mails à envoyer ou envoyés, avec tentatives, prochaine tentative (délai doublé à chaque échec,
+  60 min au plus) et erreurs ; réservation par mise à jour conditionnelle (plusieurs instances possibles).
 - **Setting** : paramètres (seuil de blocage des demandes, seuils de paiement, destinataires, listes), avec une portée
   par entité quand c'est utile (par exemple boîtes d'envoi par entité).
 - **ExportJob** (optionnel) : exports longs en arrière-plan.

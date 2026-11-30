@@ -37,8 +37,9 @@ pnpm dev
 - API : <http://localhost:3000/health> et <http://localhost:3000/ready> (vérifie la base).
 
 Pour se connecter en local, charger des données fictives avec `pnpm seed:demo` : 2 entités, 12 magasins, un
-organigramme (3 MR, 1 DR, 2 chargés RH), 8 prestataires, un inventaire et des comptes (`admin@example.test`,
-`drh@example.test`, `technique@example.test`, `mr.nord@example.test`, `dr.est@example.test`). Le script affiche une
+organigramme (3 MR, 1 DR, 2 chargés RH), 8 prestataires, un inventaire, une cinquantaine de demandes
+d'intervention sur tous les stades et des comptes (`admin@example.test`, `drh@example.test`,
+`technique@example.test`, `informatique@example.test`, `mr.nord@example.test`, `dr.est@example.test`). Le script affiche une
 seule fois les codes des comptes magasin et, si `SEED_DEMO_PASSWORD` est vide, le mot de passe des comptes
 personnels. Les profils du siège, de la direction et l'administrateur activent la double authentification à la
 première connexion. Formats d'import : `docs/formats-import.md`.
@@ -49,7 +50,18 @@ première connexion. Formats d'import : `docs/formats-import.md`.
   (lu dans `.env` ; obligatoire en CI). Cette base est **supprimée et recréée** à chaque exécution : son nom doit
   se terminer par `_test`, sinon les tests refusent de s'exécuter.
 - `pnpm test:e2e` : build, puis parcours Playwright (connexion avec double authentification, déconnexion,
-  réinitialisation) sur une base dédiée `E2E_DATABASE_URL` (par défaut `portail_e2e_test`), recréée elle aussi.
+  réinitialisation, import, demande d'intervention de la création à la clôture) sur une base dédiée
+  `E2E_DATABASE_URL` (par défaut `portail_e2e_test`), recréée elle aussi. Les codes des comptes magasin du seed
+  sont gardés le temps des tests dans `test-results/` (ignoré par Git).
+
+## Demandes d'intervention
+
+- Écrans : `/interventions` (liste, stades cliquables, filtres, export Excel), `/interventions/nouvelle`,
+  `/interventions/:id` (historique et actions), `/interventions/analyses` (statistiques, rapport PDF, pilotage),
+  `/admin/parametres/interventions` (seuils, types de panne, boîtes d'envoi).
+- Le serveur lance une tâche de fond toutes les 30 s : envoi et reprise des mails en file (`MailOutbox`), relances
+  échues. Plusieurs instances peuvent tourner sans double envoi.
+- Hypothèses appliquées : `docs/06-questions-ouvertes.md`, section C (et F2 à F4).
 
 ## Commandes
 
