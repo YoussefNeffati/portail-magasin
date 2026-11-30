@@ -5,7 +5,7 @@ import type { Prisma } from '../generated/prisma/client.js';
  * fait par la base en une seule instruction, donc sans doublon même sous concurrence.
  */
 export async function nextNumber(
-  tx: Prisma.TransactionClient,
+  tx: Pick<Prisma.TransactionClient, '$queryRaw'>,
   prefix: string,
   year: number,
   digits = 5,
