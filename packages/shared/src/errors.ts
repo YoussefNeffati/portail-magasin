@@ -7,6 +7,8 @@ import { z } from 'zod';
 export const ERROR_CODES = [
   'VALIDATION_ERROR',
   'UNAUTHENTICATED',
+  'MFA_REQUIRED',
+  'CSRF_INVALID',
   'FORBIDDEN',
   'NOT_FOUND',
   'CONFLICT',
@@ -23,6 +25,8 @@ export type ErrorCode = z.infer<typeof errorCodeSchema>;
 export const DEFAULT_ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   VALIDATION_ERROR: 'Les données envoyées sont invalides.',
   UNAUTHENTICATED: 'Vous devez être connecté pour accéder à cette ressource.',
+  MFA_REQUIRED: 'La double authentification est requise pour continuer.',
+  CSRF_INVALID: 'La page a expiré. Rechargez-la puis recommencez.',
   FORBIDDEN: "Vous n'avez pas les droits nécessaires pour cette action.",
   NOT_FOUND: 'La ressource demandée est introuvable.',
   CONFLICT: 'Cette action entre en conflit avec l’état actuel des données.',
