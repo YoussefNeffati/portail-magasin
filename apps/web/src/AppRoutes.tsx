@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { RequireAuth, RequirePermission } from './auth/guards';
 import { AppLayout } from './layout/AppLayout';
 import { AuditPage } from './pages/admin/AuditPage';
+import { InterventionSettingsPage } from './pages/admin/InterventionSettingsPage';
 import { UserCreatePage } from './pages/admin/UserCreatePage';
 import { UserDetailPage } from './pages/admin/UserDetailPage';
 import { UsersPage } from './pages/admin/UsersPage';
@@ -12,6 +13,10 @@ import { MfaVerifyPage } from './pages/auth/MfaVerifyPage';
 import { ProfilePage } from './pages/auth/ProfilePage';
 import { SetPasswordPage } from './pages/auth/SetPasswordPage';
 import { HomePage } from './pages/HomePage';
+import { InterventionCreatePage } from './pages/interventions/InterventionCreatePage';
+import { InterventionDetailPage } from './pages/interventions/InterventionDetailPage';
+import { InterventionsPage } from './pages/interventions/InterventionsPage';
+import { InterventionStatsPage } from './pages/interventions/InterventionStatsPage';
 import { EquipmentPage } from './pages/referentials/EquipmentPage';
 import { ImportPage } from './pages/referentials/ImportPage';
 import { PeoplePage } from './pages/referentials/PeoplePage';
@@ -188,6 +193,56 @@ export function AppRoutes() {
             <RequireAuth>
               <RequirePermission permissions={['admin', 'org.edit', 'presta.edit', 'inv.edit']}>
                 <ImportPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="interventions"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['di.view', 'di.own', 'track']}>
+                <InterventionsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="interventions/nouvelle"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['di.create']}>
+                <InterventionCreatePage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="interventions/analyses"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['stats']}>
+                <InterventionStatsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="interventions/:id"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['di.view', 'di.own', 'track']}>
+                <InterventionDetailPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="admin/parametres/interventions"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['admin']}>
+                <InterventionSettingsPage />
               </RequirePermission>
             </RequireAuth>
           }
