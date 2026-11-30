@@ -27,6 +27,12 @@ export function AppLayout() {
               {hasPermission('di.view', 'di.own', 'track') && (
                 <NavLink to="/interventions">Interventions</NavLink>
               )}
+              {hasPermission(
+                'finance.discrepancy.view',
+                'finance.discrepancy.create',
+                'finance.safefund.view',
+                'finance.audit.view',
+              ) && <NavLink to="/finance">Flux financier</NavLink>}
               <NavLink to="/referentiels">Référentiels</NavLink>
               {hasPermission('users.manage', 'users.manage.limited') && (
                 <NavLink to="/admin/utilisateurs">Comptes</NavLink>
@@ -34,6 +40,9 @@ export function AppLayout() {
               {hasPermission('admin') && <NavLink to="/admin/journal">Journal</NavLink>}
               {hasPermission('admin') && (
                 <NavLink to="/admin/parametres/interventions">Paramètres</NavLink>
+              )}
+              {hasPermission('admin') && (
+                <NavLink to="/admin/parametres/finance">Paramètres finance</NavLink>
               )}
               <NavLink to="/profil">Mon compte</NavLink>
             </>
