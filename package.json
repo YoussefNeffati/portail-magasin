@@ -12,7 +12,7 @@
     "build": "pnpm --recursive --filter './apps/*' build",
     "start": "pnpm --filter @portail/api start",
     "test": "pnpm --recursive test",
-    "test:e2e": "pnpm build && playwright test",
+    "test:e2e": "pnpm build && playwright test --trace off",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm --recursive typecheck",

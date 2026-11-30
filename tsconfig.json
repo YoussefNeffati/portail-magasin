@@ -1,6 +1,9 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    // Fichiers compilés par Playwright lui-même : imports sans extension.
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "types": ["node"]
   },
   "include": ["playwright.config.ts", "e2e/**/*.ts"]
