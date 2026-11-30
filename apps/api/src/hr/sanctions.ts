@@ -120,7 +120,13 @@ export class SanctionService {
       declarant?: DeclarantColumns;
     },
   ) {
-    const person = principal ? await this.person(principal) : null;
+    // Lecture par la transaction (jamais par une autre connexion : le pool se bloquerait sous charge).
+    const person = principal
+      ? await tx.user.findUniqueOrThrow({
+          where: { id: principal.userId },
+          select: { firstName: true, lastName: true },
+        })
+      : null;
     await tx.disciplinaryEvent.create({
       data: {
         requestId,
