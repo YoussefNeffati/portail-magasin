@@ -12,7 +12,7 @@ export function DeclarantFields({
 }: {
   value: Declarant;
   onChange: (value: Declarant) => void;
-  errors?: Partial<Record<keyof Declarant, string>>;
+  errors?: Partial<Record<keyof Declarant, string | undefined>>;
 }) {
   const update = (key: keyof Declarant) => (event: React.ChangeEvent<HTMLInputElement>) => {
     onChange({ ...value, [key]: event.target.value });

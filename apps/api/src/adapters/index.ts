@@ -7,10 +7,17 @@ import { ConsoleMailProvider } from './mail/console-mail-provider.js';
 import { FileMailProvider } from './mail/file-mail-provider.js';
 import type { MailProvider } from './mail/mail-provider.js';
 import { DiskFileStorage } from './storage/disk-file-storage.js';
+import { SimulatedMalwareScanner, type MalwareScanner } from './scanner/malware-scanner.js';
 import type { FileStorage } from './storage/file-storage.js';
 
 export type { AuthProvider, Credentials, AuthenticationResult } from './auth/auth-provider.js';
-export type { MailMessage, MailProvider, MailSender } from './mail/mail-provider.js';
+export type {
+  MailAttachment,
+  MailMessage,
+  MailProvider,
+  MailSender,
+} from './mail/mail-provider.js';
+export type { MalwareScanner, ScanVerdict } from './scanner/malware-scanner.js';
 export type { FileStorage, StoredFile, StoredFileContent } from './storage/file-storage.js';
 export { generateStorageKey, FileNotFoundError } from './storage/file-storage.js';
 
@@ -18,6 +25,7 @@ export interface Adapters {
   mail: MailProvider;
   storage: FileStorage;
   auth: AuthProvider;
+  scanner: MalwareScanner;
 }
 
 export class AdapterNotAvailableError extends Error {
@@ -50,5 +58,7 @@ export function createAdapters(
         : new ConsoleMailProvider(logger),
     storage: new DiskFileStorage(config.FILE_STORAGE_PATH),
     auth: new LocalAuthProvider(prisma),
+    // Phase 9 : brancher l'analyse fournie par la DSI (F3) ; la simulation reste réservée au local.
+    scanner: new SimulatedMalwareScanner(),
   };
 }

@@ -298,6 +298,12 @@ const accounts: AccountSeed[] = [
     entities: [entityA.id, entityB.id],
   },
   {
+    email: 'informatique@example.test',
+    firstName: 'Informatique',
+    role: 'HQ_IT',
+    entities: [entityA.id, entityB.id],
+  },
+  {
     email: 'mr.nord@example.test',
     firstName: 'Marc',
     role: 'MRDR',
@@ -357,6 +363,173 @@ for (const store of [stores[0], stores[1], stores[7]]) {
   out(
     `  + compte magasin ${store.gescode} : code ${formatStoreAccessCode(code)} (affiché une seule fois)`,
   );
+}
+
+// ─── Demandes d'intervention : une cinquantaine, sur tous les statuts (fictives) ──────────────
+const STATUSES = [
+  'NEW',
+  'ACCEPTED',
+  'TO_CLARIFY',
+  'REFUSED',
+  'INTERVENTION_REQUESTED',
+  'AWAITING_QUOTE',
+  'QUOTE_APPROVED_INTERVENTION',
+  'DONE_AWAITING_INVOICE',
+  'DONE_UNDER_CONTRACT',
+  'DONE_INVOICED',
+  'CANCELLED',
+  'STANDBY',
+] as const;
+const CLOSED = ['DONE_UNDER_CONTRACT', 'DONE_INVOICED', 'CANCELLED', 'REFUSED'];
+const URGENCY_CYCLE = [
+  'STANDARD',
+  'URGENT',
+  'STANDARD',
+  'VERY_URGENT',
+  'EQUIPMENT_ORDER',
+  'STANDARD',
+  'BLOCKING',
+] as const;
+const TYPES = {
+  TECHNICAL: [
+    'Froid (meuble, chambre froide)',
+    'Électricité',
+    'Porte automatique / rideau',
+    'Plomberie / fuite',
+    'Éclairage',
+  ],
+  IT: ['Caisse / encaissement', 'Imprimante / étiqueteuse', 'Réseau / Wi-Fi'],
+  LEGAL_COOWNERSHIP: ['Copropriété / bailleur'],
+} as const;
+
+if (
+  (await prisma.interventionRequest.count({
+    where: { storeId: { in: stores.map((store) => store.id) } },
+  })) === 0
+) {
+  const tech = await prisma.user.findUniqueOrThrow({ where: { login: 'technique@example.test' } });
+  const admin = await prisma.user.findUniqueOrThrow({ where: { login: 'admin@example.test' } });
+  const providers = await prisma.provider.findMany();
+  const openByStore = new Map<string, number>();
+  let created = 0;
+  for (let index = 0; created < 50 && index < 200; index += 1) {
+    const store = stores[index % stores.length];
+    if (!store) continue;
+    const status = STATUSES[index % STATUSES.length] ?? 'NEW';
+    const open = openByStore.get(store.id) ?? 0;
+    // Le seed respecte le seuil de blocage (5 demandes non clôturées par magasin).
+    if (!CLOSED.includes(status) && open >= 4) continue;
+    if (!CLOSED.includes(status)) openByStore.set(store.id, open + 1);
+    const service = index % 10 === 9 ? 'LEGAL_COOWNERSHIP' : index % 3 === 2 ? 'IT' : 'TECHNICAL';
+    const types = TYPES[service];
+    const breakdownType = types[index % types.length] ?? 'Autre';
+    const urgency = URGENCY_CYCLE[index % URGENCY_CYCLE.length] ?? 'STANDARD';
+    const createdAt = new Date(Date.now() - (index * 3 + 1) * 86_400_000);
+    const treated = !['NEW', 'TO_CLARIFY', 'REFUSED'].includes(status);
+    const provider = treated
+      ? providers.find(
+          (item) =>
+            item.service === (service === 'IT' ? 'IT' : 'TECHNICAL') &&
+            (item.legalEntityId === null || item.legalEntityId === store.legalEntityId),
+        )
+      : undefined;
+    const [{ nextval }] = await prisma.$queryRaw<
+      [{ nextval: bigint }]
+    >`SELECT nextval('intervention_number_seq')`;
+    const number = `${String(createdAt.getFullYear() % 100).padStart(2, '0')}${store.banner === 'FRANPRIX' ? 'FP' : 'MP'}${store.gescode.padStart(4, '0')}${String(nextval).padStart(5, '0')}`;
+    const amount = treated && status !== 'CANCELLED' ? 15_000 + ((index * 7919) % 180_000) : null;
+    const request = await prisma.interventionRequest.create({
+      data: {
+        number,
+        storeId: store.id,
+        service,
+        breakdownType,
+        urgency,
+        description: `${breakdownType} : panne fictive n° ${String(index + 1)} pour la démonstration.`,
+        status,
+        statusReason:
+          status === 'REFUSED'
+            ? 'Doublon d’une demande en cours (fictif)'
+            : status === 'TO_CLARIFY'
+              ? 'Précisez l’emplacement (fictif)'
+              : null,
+        createdById: admin.id,
+        declarantName: 'Prénom Démo',
+        declarantRole: 'Adjoint',
+        viaSharedAccount: true,
+        providerId: provider?.id ?? null,
+        amountExcludingTaxCents: amount,
+        acceptedAt: treated ? new Date(createdAt.getTime() + 4 * 3_600_000) : null,
+        closedAt: CLOSED.includes(status) ? new Date(createdAt.getTime() + 2 * 86_400_000) : null,
+        createdAt,
+      },
+    });
+    const events = [
+      {
+        type: 'CREATED',
+        authorLabel: `Magasin ${store.gescode}`,
+        declarantName: 'Prénom Démo',
+        declarantRole: 'Adjoint',
+        viaSharedAccount: true,
+        text: request.description,
+        visibleToStore: true,
+        createdAt,
+      },
+      ...(status !== 'NEW'
+        ? [
+            {
+              type: 'QUALIFIED',
+              authorId: tech.id,
+              authorLabel: 'Technique Démo',
+              text: request.statusReason,
+              data: { to: treated ? 'ACCEPTED' : status },
+              visibleToStore: true,
+              createdAt: new Date(createdAt.getTime() + 4 * 3_600_000),
+            },
+          ]
+        : []),
+      ...(treated && status !== 'ACCEPTED'
+        ? [
+            {
+              type: 'STATUS_CHANGED',
+              authorId: tech.id,
+              authorLabel: 'Technique Démo',
+              data: { to: status },
+              visibleToStore: true,
+              createdAt: new Date(createdAt.getTime() + 86_400_000),
+            },
+          ]
+        : []),
+      ...(treated
+        ? [
+            {
+              type: 'COMMENT',
+              authorId: tech.id,
+              authorLabel: 'Technique Démo',
+              text: 'Note interne fictive du siège.',
+              visibleToStore: false,
+              createdAt: new Date(createdAt.getTime() + 5 * 3_600_000),
+            },
+          ]
+        : []),
+    ];
+    await prisma.interventionEvent.createMany({
+      data: events.map((event) => ({ requestId: request.id, ...event })),
+    });
+    if (status === 'DONE_INVOICED' && amount) {
+      await prisma.invoice.create({
+        data: {
+          requestId: request.id,
+          reference: `FAC-DEMO-${String(index + 1)}`,
+          amountCents: amount,
+          invoiceDate: new Date(createdAt.getTime() + 2 * 86_400_000),
+          createdById: tech.id,
+        },
+      });
+    }
+    created += 1;
+  }
+  out(`  demandes d’intervention : ${String(created)} (tous les statuts)`);
 }
 
 out();

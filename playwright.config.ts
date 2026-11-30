@@ -26,7 +26,11 @@ export default defineConfig({
   },
   projects: [
     // Les parcours qui modifient des comptes ne tournent qu'une fois (projet ordinateur).
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(auth|referentials)\.spec\.ts/ },
+    {
+      name: 'mobile',
+      use: { ...devices['Pixel 7'] },
+      testIgnore: /(auth|referentials|interventions)\.spec\.ts/,
+    },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {

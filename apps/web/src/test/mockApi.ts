@@ -3,6 +3,8 @@ import { vi } from 'vitest';
 export interface MockCall {
   method: string;
   path: string;
+  /** Paramètres d'URL (« ?a=b »), pour vérifier les filtres envoyés. */
+  search: string;
   headers: Record<string, string>;
   body: unknown;
 }
@@ -21,6 +23,7 @@ export function mockApi(routes: Record<string, Handler | { status?: number; body
     const call: MockCall = {
       method: init?.method ?? 'GET',
       path: url.pathname,
+      search: url.search,
       headers: (init?.headers ?? {}) as Record<string, string>,
       body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
     };

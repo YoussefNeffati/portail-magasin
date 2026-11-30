@@ -10,3 +10,4 @@ export * from './roles.js';
 export * from './auth.js';
 export * from './admin.js';
 export * from './referentials.js';
+export * from './interventions.js';

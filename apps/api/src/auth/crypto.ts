@@ -40,12 +40,14 @@ export function randomCode(length: number, alphabet = UNAMBIGUOUS_ALPHABET): str
 export class SecretBox {
   private readonly encryptionKey: Buffer;
   private readonly pepperKey: Buffer;
+  private readonly linkKey: Buffer;
 
   constructor(masterKeyBase64: string) {
     const master = Buffer.from(masterKeyBase64, 'base64');
     if (master.length !== 32) throw new Error('AUTH_SECRET_KEY doit faire 32 octets.');
     this.encryptionKey = createHmac('sha256', master).update('portail:encryption:v1').digest();
     this.pepperKey = createHmac('sha256', master).update('portail:pepper:v1').digest();
+    this.linkKey = createHmac('sha256', master).update('portail:links:v1').digest();
   }
 
   /** AES-256-GCM ; format « v1.iv.tag.texte » en base64url. */
@@ -80,5 +82,14 @@ export class SecretBox {
    */
   pepperedHash(value: string): string {
     return createHmac('sha256', this.pepperKey).update(value).digest('hex');
+  }
+
+  /** Signature d'un lien temporaire (pièce jointe) : HMAC avec une sous-clé dédiée. */
+  signLink(value: string): string {
+    return createHmac('sha256', this.linkKey).update(value).digest('base64url');
+  }
+
+  verifyLink(value: string, signature: string): boolean {
+    return safeEqual(this.signLink(value), signature);
   }
 }

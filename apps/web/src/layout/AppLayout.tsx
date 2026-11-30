@@ -2,6 +2,7 @@ import { APP_NAME } from '@portail/shared';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../auth/auth-context';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { NotificationBell } from './NotificationBell';
 
 export function AppLayout() {
   const { session, hasPermission, logout } = useAuth();
@@ -23,17 +24,24 @@ export function AppLayout() {
               <NavLink to="/" end>
                 Accueil
               </NavLink>
+              {hasPermission('di.view', 'di.own', 'track') && (
+                <NavLink to="/interventions">Interventions</NavLink>
+              )}
               <NavLink to="/referentiels">Référentiels</NavLink>
               {hasPermission('users.manage', 'users.manage.limited') && (
                 <NavLink to="/admin/utilisateurs">Comptes</NavLink>
               )}
               {hasPermission('admin') && <NavLink to="/admin/journal">Journal</NavLink>}
+              {hasPermission('admin') && (
+                <NavLink to="/admin/parametres/interventions">Paramètres</NavLink>
+              )}
               <NavLink to="/profil">Mon compte</NavLink>
             </>
           ) : (
             !session && <NavLink to="/connexion">Connexion</NavLink>
           )}
         </nav>
+        {active && <NotificationBell />}
         {session && (
           <button
             type="button"

@@ -57,12 +57,19 @@ Statuts : **À trancher** · **Hypothèse retenue** · **Tranché** (avec date e
 
 | N° | Question | Hypothèse par défaut | Qui répond | Bloque |
 |---|---|---|---|---|
-| C1 | Seuils de validation du paiement (étape 1, étape 2) et valideurs ? | Seuils paramétrables, valeur initiale à saisir par l'admin | Finance, direction | Phase 3 |
-| C2 | Le blocage à 5 demandes non clôturées est-il confirmé ? Exception pour une panne bloquante ? | Seuil confirmé, **sans** exception pour la panne bloquante (elle suit un circuit à part) | Technique | Phase 3 |
-| C3 | Comment les devis et factures des prestataires entrent-ils dans le portail ? | Saisie et dépôt par le siège ; pas d'accès prestataire | Technique | Phase 3 |
-| C4 | Reprise des demandes en cours (Excel actuel) ? | Import ponctuel optionnel ; sinon on repart de zéro à la bascule | Technique, informatique | Phase 3 |
-| C5 | Délais cibles par niveau d'urgence et alertes de dépassement ? | Aucun délai imposé au départ ; indicateurs seulement | Technique | Phase 7 |
-| C6 | Qui traite le service « Juridique – Copropriété » ? | Le siège juridique | Juridique | Phase 3 |
+| C1 | Seuils de validation du paiement (étape 1, étape 2) et valideurs ? | **Hypothèse retenue (phase 3)** : seuil de l'étape 2 paramétrable par l'administrateur (`interventions.paymentStep2ThresholdCents`) ; **tant qu'il est vide, les deux étapes sont exigées** (choix prudent). L'étape 2 exige l'étape 1 et une **autre personne** que le valideur de l'étape 1. Valideurs : permissions `pay.1` et `pay.2` | Finance, direction | Phase 3 |
+| C2 | Le blocage à 5 demandes non clôturées est-il confirmé ? Exception pour une panne bloquante ? | **Hypothèse retenue** : seuil 5 (paramétrable), **sans** exception pour la panne bloquante, qui déclenche en plus une alerte immédiate (notification et mail) au service. Contrôle sérialisé par magasin (verrou transactionnel) | Technique | Phase 3 |
+| C3 | Comment les devis et factures des prestataires entrent-ils dans le portail ? | **Hypothèse retenue** : saisie et dépôt par le siège ; pas d'accès prestataire | Technique | Phase 3 |
+| C4 | Reprise des demandes en cours (Excel actuel) ? | **À trancher.** Hors périmètre de la phase 3 : on repart de zéro à la bascule ; un import ponctuel pourra s'ajouter au module d'import | Technique, informatique | Phase 3 |
+| C5 | Délais cibles par niveau d'urgence et alertes de dépassement ? | Aucun délai imposé au départ ; indicateurs seulement (délais moyens d'acceptation et de clôture dans les analyses) | Technique | Phase 7 |
+| C6 | Qui traite le service « Juridique – Copropriété » ? | **Hypothèse retenue** : le siège juridique (espace `LEGAL`) ; le bon part de la boîte juridique de l'entité | Juridique | Phase 3 |
+| C7 | Circuit des statuts : quelles transitions sont permises ? | **À trancher.** Hypothèse : la qualification (Acceptée, À préciser, Refusée) ne se fait que depuis une pré-demande ; ensuite le siège choisit librement un stade de traitement (`TREATMENT_STATUSES`) tant que la demande n'est pas clôturée ; « Terminée facturée » exige une facture enregistrée ; une demande clôturée ne se rouvre pas | Technique, informatique | Phase 3 |
+| C8 | Numéro : départ de la séquence globale, et Gescode sur combien de chiffres ? | **À trancher.** Hypothèse : séquence PostgreSQL unique `intervention_number_seq` (départ 1, sur 5 chiffres, jamais remise à zéro), Gescode complété à 4 chiffres au moins ; année de création sur 2 chiffres | Technique | Phase 3 |
+| C9 | Que voit un magasin de sa demande ? | **Hypothèse retenue (prudente)** : stade, prestataire, dates d'intervention, messages et pièces marqués visibles ; **ni montants, ni devis, ni factures, ni bons, ni commentaires internes**. Un commentaire du siège est **interne par défaut** | Technique, direction | Phase 3 |
+| C10 | Types de panne et urgences : modifiables ? | **Hypothèse retenue** : types de panne par service modifiables par l'administrateur (valeurs initiales de `docs/04`) ; urgences fixes (elles portent des règles) | Technique, informatique | Phase 3 |
+| C11 | Notifications des demandes : lesquelles par mail ? | **À trancher.** Hypothèse : notifications internes pour tous les événements utiles ; mail en plus seulement pour une panne bloquante et pour une relance échue. Préférences par profil à venir | Technique, direction | Phase 3 |
+| C12 | Graphiques de l'export Excel des analyses ? | **Hypothèse retenue** : l'export Excel reprend les colonnes de l'écran (selon le profil), avec couleurs par stade ; les graphiques sont dans le rapport PDF (la bibliothèque Excel utilisée ne produit pas de graphiques natifs) | Technique | Phase 3 |
+| C13 | Prestataire d'une demande « Juridique – Copropriété » ? | **À trancher.** Hypothèse : on choisit parmi les prestataires du service Technique (les prestataires n'ont que deux services, Technique et Informatique) | Juridique | Phase 3 |
 
 ## D · Flux financier
 
@@ -88,9 +95,9 @@ Statuts : **À trancher** · **Hypothèse retenue** · **Tranché** (avec date e
 | N° | Question | Hypothèse par défaut | Qui répond | Bloque |
 |---|---|---|---|---|
 | F1 | PostgreSQL et App Service acceptés par la DSI ? | Oui (voir le document de demandes à la DSI) | DSI | Phase 0 |
-| F2 | Boîtes d'envoi des mails (service technique, RH, finance, adresse sans réponse) ? | Une boîte par service **et par entité** (B6) + une adresse sans réponse | DSI | Phase 3 |
-| F3 | Solution d'analyse antivirus des pièces jointes disponible chez Microsoft/DSI ? | À fournir par la DSI ; sinon scanner ClamAV conteneurisé | DSI | Phase 3 |
-| F4 | Volume attendu de photos et durée de conservation ? | Photos réduites à 2 Mo côté navigateur, conservation alignée sur le dossier | Technique | Phase 3 |
+| F2 | Boîtes d'envoi des mails (service technique, RH, finance, adresse sans réponse) ? | **Hypothèse retenue** : une boîte par service **et par entité** (B6), saisie par l'administrateur (Paramètres) ; à défaut, l'adresse sans réponse. Adresses réelles à fournir par la DSI | DSI | Phase 3 |
+| F3 | Solution d'analyse antivirus des pièces jointes disponible chez Microsoft/DSI ? | **À trancher.** Interface `MalwareScanner` en place ; seule une implémentation de test existe (détecte la signature EICAR). À brancher sur la solution de la DSI ou ClamAV avant toute donnée réelle | DSI | Phase 3 |
+| F4 | Volume attendu de photos et durée de conservation ? | **Hypothèse retenue** : photos réduites côté navigateur (2 Mo par défaut, paramétrable ; métadonnées EXIF retirées), 10 Mo maximum par fichier côté serveur, conservation alignée sur le dossier | Technique | Phase 3 |
 | F5 | Appareils et navigateurs utilisés en magasin ? Gestion des appareils par la DSI ? | Smartphones et tablettes récents, Chrome/Safari/Edge, PWA | DSI, exploitation | Phase 0 |
 | F6 | Qui assure le support et la maintenance, avec quel délai ? | À définir avant production | Direction, DSI | Phase 9 |
 | F7 | Contraintes de la DSI sur le dépôt et l'outillage : version de Node, registre de paquets (npm public ou miroir interne), hébergement Git et CI, branches protégées ? | **À trancher.** Hypothèse retenue en phase 0 : Node 22 LTS (Node 20 arrive en fin de support), pnpm 10, registre npm public, GitHub Actions ; `main` protégée, une PR par fonctionnalité | DSI | Phase 0 |

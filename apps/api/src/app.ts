@@ -11,6 +11,9 @@ import {
 import type { Adapters } from './adapters/index.js';
 import type { AppConfig } from './config/env.js';
 import { auditRoutes } from './audit/routes.js';
+import { InterventionService } from './interventions/intervention-service.js';
+import { interventionRoutes } from './interventions/routes.js';
+import { WorkOrderService } from './interventions/work-orders.js';
 import { equipmentRoutes } from './referentials/equipment.js';
 import { exportRoutes } from './referentials/exports.js';
 import { importRoutes } from './referentials/imports.js';
@@ -46,6 +49,7 @@ declare module 'fastify' {
     services: AppServices;
     /** Routes et déclarations d'accès, figées au démarrage (tests de contrat et de périmètre). */
     routeRegistry: RegisteredRoute[];
+    interventions: InterventionService;
   }
 }
 
@@ -127,6 +131,15 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await app.register(equipmentRoutes, { services });
   await app.register(importRoutes, { services });
   await app.register(exportRoutes, { services });
+  const interventions = new InterventionService(services);
+  app.decorate('interventions', interventions);
+  await app.register(
+    interventionRoutes({
+      interventions,
+      workOrders: new WorkOrderService(services, interventions),
+    }),
+    { services },
+  );
   await app.register(userAdminRoutes, { services });
   await app.register(auditRoutes, { services });
   deps.extraRoutes?.(app, services);
