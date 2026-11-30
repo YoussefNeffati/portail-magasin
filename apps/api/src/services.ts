@@ -7,7 +7,10 @@ import { SessionService } from './auth/sessions.js';
 import { LoginThrottleService } from './auth/throttle.js';
 import type { AppConfig } from './config/env.js';
 import type { PrismaClient } from './generated/prisma/client.js';
+import { MailOutboxService } from './mail/outbox.js';
+import { NotificationService } from './notifications/notification-service.js';
 import { sessionCookieName } from './policy/access.js';
+import { SettingsService } from './settings/settings-service.js';
 
 /** Services partagés par les modules, construits une fois au démarrage. */
 export interface AppServices {
@@ -19,6 +22,9 @@ export interface AppServices {
   throttle: LoginThrottleService;
   secrets: SecretBox;
   auth: AuthService;
+  settings: SettingsService;
+  outbox: MailOutboxService;
+  notifications: NotificationService;
   cookie: { name: string; secure: boolean };
 }
 
@@ -34,6 +40,9 @@ export function createServices(
   const throttle = new LoginThrottleService(prisma, config);
   const secrets = new SecretBox(config.AUTH_SECRET_KEY);
   const auth = new AuthService({ prisma, config, adapters, sessions, throttle, audit, secrets });
+  const settings = new SettingsService(prisma);
+  const outbox = new MailOutboxService(prisma, adapters.mail, adapters.storage, logger);
+  const notifications = new NotificationService(prisma, outbox, config.APP_BASE_URL);
   return {
     config,
     prisma,
@@ -43,6 +52,9 @@ export function createServices(
     throttle,
     secrets,
     auth,
+    settings,
+    outbox,
+    notifications,
     cookie: { name: sessionCookieName(secure), secure },
   };
 }

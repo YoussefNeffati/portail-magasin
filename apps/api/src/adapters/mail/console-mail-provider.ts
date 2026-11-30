@@ -19,6 +19,11 @@ export class ConsoleMailProvider implements MailProvider {
           cc: message.cc ?? [],
           subject: message.subject,
           text: message.text,
+          from: message.from ?? null,
+          attachments: (message.attachments ?? []).map((item) => ({
+            fileName: item.fileName,
+            size: item.content.length,
+          })),
         },
       },
       'Mail simulé (MAIL_PROVIDER=console)',

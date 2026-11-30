@@ -19,6 +19,11 @@ export class FileMailProvider implements MailProvider {
     await mkdir(this.directory, { recursive: true });
     const sentAt = new Date().toISOString();
     const file = join(this.directory, `${sentAt.replace(/[:.]/g, '-')}-${randomUUID()}.json`);
-    await writeFile(file, JSON.stringify({ sentAt, ...message }, null, 2));
+    const attachments = (message.attachments ?? []).map((item) => ({
+      fileName: item.fileName,
+      contentType: item.contentType,
+      size: item.content.length,
+    }));
+    await writeFile(file, JSON.stringify({ sentAt, ...message, attachments }, null, 2));
   }
 }

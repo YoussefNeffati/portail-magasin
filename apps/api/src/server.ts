@@ -5,6 +5,7 @@ import { createAdapters } from './adapters/index.js';
 import { buildApp } from './app.js';
 import { ConfigError, loadConfig, type AppConfig } from './config/env.js';
 import { createPrismaClient, prismaDatabaseHealth } from './db.js';
+import { startJobs } from './jobs/runner.js';
 import { createLogger } from './logger.js';
 
 function readConfigOrExit(): AppConfig {
@@ -49,3 +50,4 @@ process.once('SIGTERM', () => void shutdown('SIGTERM'));
 process.once('SIGINT', () => void shutdown('SIGINT'));
 
 await app.listen({ host: config.HOST, port: config.PORT });
+startJobs(app);

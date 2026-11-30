@@ -1,7 +1,12 @@
+import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { Adapters, MailMessage } from '../adapters/index.js';
 import { LocalAuthProvider } from '../adapters/auth/local-auth-provider.js';
+import { SimulatedMalwareScanner } from '../adapters/scanner/malware-scanner.js';
+import { DiskFileStorage } from '../adapters/storage/disk-file-storage.js';
 import { buildApp, type AppDependencies } from '../app.js';
 import { loadConfig, type AppConfig } from '../config/env.js';
 import { createPrismaClient, type DatabaseHealth } from '../db.js';
@@ -33,7 +38,13 @@ export function fakeDatabase(reachable = true): DatabaseHealth {
 export class MemoryMailbox {
   readonly sent: MailMessage[] = [];
   readonly name = 'memory';
+  /** Nombre d'envois à faire échouer (simulation d'une messagerie indisponible). */
+  failures = 0;
   send(message: MailMessage): Promise<void> {
+    if (this.failures > 0) {
+      this.failures -= 1;
+      return Promise.reject(new Error('Messagerie indisponible (simulation)'));
+    }
     this.sent.push(message);
     return Promise.resolve();
   }
@@ -55,14 +66,10 @@ export function testPrisma(): PrismaClient {
 export function testAdapters(prisma: PrismaClient, mailbox = new MemoryMailbox()): Adapters {
   return {
     mail: mailbox,
-    storage: {
-      name: 'fake',
-      put: () => Promise.reject(new Error('non utilisé')),
-      get: () => Promise.reject(new Error('non utilisé')),
-      exists: () => Promise.resolve(false),
-      delete: () => Promise.resolve(),
-    },
+    // Stockage réel sur disque, dans un dossier temporaire propre à chaque application de test.
+    storage: new DiskFileStorage(join(tmpdir(), `portail-test-${randomUUID()}`)),
     auth: new LocalAuthProvider(prisma),
+    scanner: new SimulatedMalwareScanner(),
   };
 }
 
