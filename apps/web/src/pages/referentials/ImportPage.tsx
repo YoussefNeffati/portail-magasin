@@ -169,47 +169,37 @@ export function ImportPage() {
             />
             N’afficher que les lignes en erreur
           </label>
-          <div className="table-wrapper" role="region" aria-label="Lignes analysées" tabIndex={0}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Ligne</th>
-                  <th scope="col">Élément</th>
-                  <th scope="col">Action</th>
-                  <th scope="col">Erreurs</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.line} className={row.errors.length > 0 ? 'row-error' : undefined}>
-                    <td>{row.line}</td>
-                    <td>{row.label}</td>
-                    <td>
-                      {row.errors.length > 0
-                        ? '—'
-                        : row.action === 'update'
-                          ? 'Mise à jour'
-                          : 'Création'}
-                    </td>
-                    <td>
-                      {row.errors.length === 0 ? (
-                        'Aucune'
-                      ) : (
-                        <ul className="error-list">
-                          {row.errors.map((error, index) => (
-                            <li key={index}>
-                              {error.column ? <strong>{error.column} : </strong> : null}
-                              {error.message}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="list" aria-label="Lignes analysées">
+            {rows.map((row) => (
+              <li
+                key={row.line}
+                className={
+                  row.errors.length > 0 ? 'list-item import-row has-errors' : 'list-item import-row'
+                }
+              >
+                <p className="list-title">
+                  Ligne {row.line} – {row.label}
+                </p>
+                <p className="list-meta">
+                  {row.errors.length > 0
+                    ? `${String(row.errors.length)} erreur(s)`
+                    : row.action === 'update'
+                      ? 'Mise à jour'
+                      : 'Création'}
+                </p>
+                {row.errors.length > 0 && (
+                  <ul className="error-list">
+                    {row.errors.map((error, index) => (
+                      <li key={index}>
+                        {error.column ? <strong>{error.column} : </strong> : null}
+                        {error.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
           {preview.status === 'APPLIED' ? (
             <p className="muted">Cet import a été appliqué.</p>
           ) : (

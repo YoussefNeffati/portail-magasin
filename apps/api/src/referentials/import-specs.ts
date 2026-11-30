@@ -305,13 +305,13 @@ export const storeImportSpec: ImportSpec<StoreRowData> = {
     },
     {
       header: STORE_COLUMNS.manager,
-      example: 'mr@example.test',
+      example: '',
       rule: 'E-mail d’un MR de l’organigramme, de la même entité que le magasin.',
       width: 26,
     },
     {
       header: STORE_COLUMNS.hrOfficer,
-      example: 'rh@example.test',
+      example: '',
       rule: 'E-mail d’un(e) chargé(e) RH de l’organigramme.',
       width: 26,
     },
