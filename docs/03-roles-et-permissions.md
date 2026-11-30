@@ -43,11 +43,17 @@ Informatique → Informatique ; Finance → Flux financier ; Consultation → Te
 | `finance.audit.view` | Consulter les audits (magasin : audits validés) | store, mrdr, finance, direction, admin |
 | `finance.audit.create` | Réaliser un audit, gérer ses plans d'action | mrdr, finance, admin |
 | `finance.audit.model.edit` | Modifier le modèle d'audit | finance, admin |
+| `hr.sanction.create` | Déposer une demande de sanction, voir son statut, répondre à la RH | store, mrdr |
+| `hr.sanction.view` | Détail des demandes de son périmètre (A8) | mrdr, hq RH, admin |
+| `hr.sanction.process` | Traiter les demandes (RH), voir la chronologie interne | hq RH, admin |
+| `hr.sanction.stats` | Statistiques RH sans donnée nominative | hq RH, direction, admin |
+| `hr.inspection.declare` | Déclarer une visite de l'inspection du travail | store, mrdr |
+| `hr.inspection.view` | Consulter les visites | mrdr, hq RH, admin |
+| `hr.inspection.process` | Assurer le suivi RH des visites (clé ajoutée, E9) | hq RH, admin |
 | `admin` | Administration du portail | admin |
 
 À ajouter pour les autres modules, sur le même modèle (un droit par action, pas par écran) :
-`hr.sanction.create`, `hr.sanction.process`, `hr.sanction.stats`,
-`hr.inspection.declare`, `hr.inspection.view`, `legal.declare`, `legal.edit`, `legal.analytics`,
+`legal.declare`, `legal.edit`, `legal.analytics`,
 `content.edit`, `users.manage`.
 
 Les droits par profil sont **modifiables par l'administrateur** (table `PermissionGrant`) et ont des valeurs par
