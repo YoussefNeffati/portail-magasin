@@ -63,7 +63,7 @@ describeDb('périmètre et droits (intégration)', () => {
         const person = await createPerson(prisma, {
           role,
           legalEntityIds: [entityA.id],
-          ...(role === 'MRDR' ? { storeIds: [storeA1.id] } : {}),
+          ...(role === 'MRDR' ? { managedStoreIds: [storeA1.id] } : {}),
           mfa: true,
         });
         await client.loginFully(person.email, TEST_PASSWORD, person.mfaSecret);
@@ -163,7 +163,7 @@ describeDb('périmètre et droits (intégration)', () => {
       const outsider = await createPerson(prisma, {
         role: 'MRDR',
         legalEntityIds: [entityB.id],
-        storeIds: [storeB1.id],
+        managedStoreIds: [storeB1.id],
       });
       const admin = client('ADMIN');
       const list = (await admin.get('/admin/users?status=all&pageSize=100&q=example.test')).json<{

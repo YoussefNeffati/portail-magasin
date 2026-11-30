@@ -59,6 +59,7 @@ export function toAdminUser(user: UserWithAccess, now = new Date()): AdminUser {
       user.isActive && now.getTime() - reference.getTime() > INACTIVITY_ALERT_DAYS * DAY_MS,
     legalEntityIds: user.entityAccesses.map((access) => access.legalEntityId),
     storeIds: user.storeAccesses.map((access) => access.storeId),
+    personId: user.personId,
     spaces: user.spaceAccesses.map((access) => access.space),
     personalPermissions: user.permissionGrants.map((grant) => grant.permission as Permission),
   };
@@ -149,13 +150,15 @@ export class UserAdminService {
 
   /**
    * Rattachements cohérents (docs/03 règles 9 à 11) : entités dans le périmètre de l'acteur, une
-   * seule entité pour MR/DR et consultation, magasins de MR/DR dans cette entité.
+   * seule entité pour MR/DR et consultation ; un MR/DR est relié à sa fiche de l'organigramme,
+   * de la même entité, qui donne son périmètre.
    */
   private async validateAttachments(
     principal: Principal,
     role: Role,
     legalEntityIds: readonly string[],
-    storeIds: readonly string[],
+    personId: string | null,
+    userId?: string,
   ): Promise<void> {
     const outside = legalEntityIds.filter((id) => !principal.legalEntityIds.includes(id));
     if (outside.length > 0)
@@ -173,27 +176,40 @@ export class UserAdminService {
         { path: 'legalEntityIds', message: 'Choisissez exactement une entité.' },
       ]);
     }
-    if (role !== 'MRDR' && storeIds.length > 0) {
-      throw new AppError(
-        'VALIDATION_ERROR',
-        'Seul un profil MR / DR est rattaché à des magasins.',
-        [{ path: 'storeIds', message: 'Aucun magasin pour ce profil.' }],
-      );
-    }
-    if (storeIds.length > 0) {
-      const stores = await this.services.prisma.store.findMany({
-        where: { id: { in: [...storeIds] } },
-        select: { legalEntityId: true },
-      });
-      if (stores.length !== new Set(storeIds).size)
-        throw new AppError('VALIDATION_ERROR', 'Magasin inconnu.');
-      if (stores.some((store) => !legalEntityIds.includes(store.legalEntityId))) {
+    if (role !== 'MRDR') {
+      if (personId) {
         throw new AppError(
           'VALIDATION_ERROR',
-          'Les magasins d’un MR ou d’un DR appartiennent tous à son entité.',
-          [{ path: 'storeIds', message: 'Magasin d’une autre entité.' }],
+          'Seul un profil MR / DR est relié à l’organigramme.',
+          [{ path: 'personId', message: 'Aucune fiche pour ce profil.' }],
         );
       }
+      return;
+    }
+    if (!personId) {
+      throw new AppError('VALIDATION_ERROR', 'Choisissez la fiche MR ou DR de l’organigramme.', [
+        { path: 'personId', message: 'Fiche obligatoire pour un MR / DR.' },
+      ]);
+    }
+    const person = await this.services.prisma.person.findUnique({
+      where: { id: personId },
+      select: { role: true, isActive: true, legalEntityId: true, user: { select: { id: true } } },
+    });
+    if (
+      !person?.isActive ||
+      (person.role !== 'REGIONAL_MANAGER' && person.role !== 'REGIONAL_DIRECTOR')
+    ) {
+      throw new AppError('VALIDATION_ERROR', 'Fiche MR ou DR introuvable ou inactive.', [
+        { path: 'personId', message: 'Fiche invalide.' },
+      ]);
+    }
+    if (person.legalEntityId !== legalEntityIds[0]) {
+      throw new AppError('VALIDATION_ERROR', 'La fiche du MR / DR appartient à une autre entité.', [
+        { path: 'personId', message: 'Fiche d’une autre entité.' },
+      ]);
+    }
+    if (person.user && person.user.id !== userId) {
+      throw new AppError('CONFLICT', 'Cette fiche est déjà reliée à un autre compte.');
     }
   }
 
@@ -214,11 +230,16 @@ export class UserAdminService {
       return this.createStoreAccount(principal, input.storeId, request);
 
     this.assertMayManageRole(principal, input.role);
-    await this.validateAttachments(principal, input.role, input.legalEntityIds, input.storeIds);
     const login = input.email.trim().toLowerCase();
     if (await prisma.user.findUnique({ where: { login }, select: { id: true } })) {
       throw new AppError('CONFLICT', 'Un compte existe déjà avec cette adresse.');
     }
+    await this.validateAttachments(
+      principal,
+      input.role,
+      input.legalEntityIds,
+      input.personId ?? null,
+    );
     const spaces = this.spacesFor(principal, input.role, input.spaces);
 
     const user = await prisma.$transaction(async (tx) => {
@@ -233,7 +254,7 @@ export class UserAdminService {
           entityAccesses: {
             create: input.legalEntityIds.map((legalEntityId) => ({ legalEntityId })),
           },
-          storeAccesses: { create: input.storeIds.map((storeId) => ({ storeId })) },
+          personId: input.personId ?? null,
           spaceAccesses: { create: spaces.map((space) => ({ space })) },
         },
         include: USER_INCLUDE,
@@ -313,7 +334,7 @@ export class UserAdminService {
     const existing = await this.get(principal, userId);
     if (
       existing.kind === 'STORE_ACCOUNT' &&
-      (input.role || input.legalEntityIds || input.storeIds || input.spaces)
+      (input.role || input.legalEntityIds || input.personId !== undefined || input.spaces)
     ) {
       throw new AppError(
         'VALIDATION_ERROR',
@@ -336,13 +357,10 @@ export class UserAdminService {
     const legalEntityIds =
       input.legalEntityIds ?? existing.entityAccesses.map((access) => access.legalEntityId);
     const roleChanged = role !== existing.role;
-    const storeIds =
-      input.storeIds ??
-      (roleChanged && role !== 'MRDR'
-        ? []
-        : existing.storeAccesses.map((access) => access.storeId));
+    const personId =
+      input.personId !== undefined ? input.personId : role === 'MRDR' ? existing.personId : null;
     if (existing.kind === 'PERSON')
-      await this.validateAttachments(principal, role, legalEntityIds, storeIds);
+      await this.validateAttachments(principal, role, legalEntityIds, personId, existing.id);
     const spaces =
       input.spaces || roleChanged
         ? this.spacesFor(principal, role, input.spaces)
@@ -350,7 +368,6 @@ export class UserAdminService {
 
     const updated = await prisma.$transaction(async (tx) => {
       await tx.userEntityAccess.deleteMany({ where: { userId } });
-      await tx.userStoreAccess.deleteMany({ where: { userId } });
       await tx.userSpaceAccess.deleteMany({ where: { userId } });
       if (input.personalPermissions) await tx.userPermissionGrant.deleteMany({ where: { userId } });
       const result = await tx.user.update({
@@ -359,8 +376,8 @@ export class UserAdminService {
           firstName: input.firstName ?? existing.firstName,
           lastName: input.lastName ?? existing.lastName,
           role,
+          personId,
           entityAccesses: { create: legalEntityIds.map((legalEntityId) => ({ legalEntityId })) },
-          storeAccesses: { create: storeIds.map((storeId) => ({ storeId })) },
           spaceAccesses: { create: spaces.map((space) => ({ space })) },
           ...(input.personalPermissions
             ? {

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { defaultPermissionGrants } from '../policy/defaults.js';
 import {
   createEntity,
+  createOrgPerson,
   createPerson,
   createStore,
   createStoreAccount,
@@ -87,23 +88,46 @@ describeDb('administration des comptes (intégration)', () => {
       expect(response.statusCode).toBe(409);
     });
 
-    it('limite un MR / DR à une entité et à des magasins de cette entité', async () => {
-      const storeB = await createStore(prisma, entityB.id);
+    it('relie un MR / DR à une fiche de l’organigramme de sa seule entité', async () => {
+      const ficheB = await createOrgPerson(prisma, { legalEntityId: entityB.id });
+      const ficheA = await createOrgPerson(prisma, { legalEntityId: entityA.id });
       const base = { kind: 'PERSON', firstName: 'Prénom', lastName: 'Fictif', role: 'MRDR' };
       const twoEntities = await admin.post('/admin/users', {
         ...base,
         email: email('mr'),
         legalEntityIds: [entityA.id, entityB.id],
+        personId: ficheA.id,
       });
       expect(twoEntities.statusCode).toBe(400);
-      const crossStore = await admin.post('/admin/users', {
+      const withoutFiche = await admin.post('/admin/users', {
         ...base,
         email: email('mr'),
         legalEntityIds: [entityA.id],
-        storeIds: [storeB.id],
       });
-      expect(crossStore.statusCode).toBe(400);
-      expect(crossStore.body).toContain('appartiennent tous à son entité');
+      expect(withoutFiche.statusCode).toBe(400);
+      const crossEntity = await admin.post('/admin/users', {
+        ...base,
+        email: email('mr'),
+        legalEntityIds: [entityA.id],
+        personId: ficheB.id,
+      });
+      expect(crossEntity.statusCode).toBe(400);
+      expect(crossEntity.body).toContain('autre entité');
+      const ok = await admin.post('/admin/users', {
+        ...base,
+        email: email('mr'),
+        legalEntityIds: [entityA.id],
+        personId: ficheA.id,
+      });
+      expect(ok.statusCode).toBe(201);
+      expect(ok.json<{ user: { personId: string } }>().user.personId).toBe(ficheA.id);
+      const taken = await admin.post('/admin/users', {
+        ...base,
+        email: email('mr'),
+        legalEntityIds: [entityA.id],
+        personId: ficheA.id,
+      });
+      expect(taken.statusCode).toBe(409);
     });
 
     it('désactive immédiatement un compte : ses sessions sont fermées', async () => {
@@ -130,7 +154,7 @@ describeDb('administration des comptes (intégration)', () => {
       expect(response.json()).toMatchObject({
         role: 'HQ_CONSULT',
         spaces: ['TECHNICAL', 'IT'],
-        storeIds: [],
+        personId: null,
       });
       expect((await session.get('/stores')).statusCode).toBe(401);
     });
