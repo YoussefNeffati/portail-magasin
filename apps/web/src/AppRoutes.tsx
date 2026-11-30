@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { RequireAuth, RequirePermission } from './auth/guards';
 import { AppLayout } from './layout/AppLayout';
 import { AuditPage } from './pages/admin/AuditPage';
@@ -12,6 +12,14 @@ import { MfaVerifyPage } from './pages/auth/MfaVerifyPage';
 import { ProfilePage } from './pages/auth/ProfilePage';
 import { SetPasswordPage } from './pages/auth/SetPasswordPage';
 import { HomePage } from './pages/HomePage';
+import { EquipmentPage } from './pages/referentials/EquipmentPage';
+import { ImportPage } from './pages/referentials/ImportPage';
+import { PeoplePage } from './pages/referentials/PeoplePage';
+import { PersonCreatePage, PersonDetailPage } from './pages/referentials/PersonDetailPage';
+import { ProviderCreatePage, ProviderDetailPage } from './pages/referentials/ProviderFormPage';
+import { ProvidersPage } from './pages/referentials/ProvidersPage';
+import { StoreCreatePage, StoreDetailPage } from './pages/referentials/StoreDetailPage';
+import { StoresPage } from './pages/referentials/StoresPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export function AppRoutes() {
@@ -77,6 +85,109 @@ export function AppRoutes() {
             <RequireAuth>
               <RequirePermission permissions={['admin']}>
                 <AuditPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route path="referentiels" element={<Navigate to="/referentiels/magasins" replace />} />
+        <Route
+          path="referentiels/magasins"
+          element={
+            <RequireAuth>
+              <StoresPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="referentiels/magasins/nouveau"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['admin']}>
+                <StoreCreatePage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="referentiels/magasins/:id"
+          element={
+            <RequireAuth>
+              <StoreDetailPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="referentiels/organigramme"
+          element={
+            <RequireAuth>
+              <PeoplePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="referentiels/organigramme/nouveau"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['org.edit']}>
+                <PersonCreatePage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="referentiels/organigramme/:id"
+          element={
+            <RequireAuth>
+              <PersonDetailPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="referentiels/prestataires"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['presta.edit', 'di.view']}>
+                <ProvidersPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="referentiels/prestataires/nouveau"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['presta.edit']}>
+                <ProviderCreatePage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="referentiels/prestataires/:id"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['presta.edit', 'di.view']}>
+                <ProviderDetailPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="referentiels/inventaire"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['inv.view']}>
+                <EquipmentPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="referentiels/import"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['admin', 'org.edit', 'presta.edit', 'inv.edit']}>
+                <ImportPage />
               </RequirePermission>
             </RequireAuth>
           }
