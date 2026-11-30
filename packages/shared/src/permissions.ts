@@ -38,6 +38,9 @@ export const PERMISSIONS = {
   'legal.view': 'Consulter les dossiers juridiques de son périmètre',
   'legal.edit': 'Traiter les dossiers juridiques (statuts, montants, franchises)',
   'legal.analytics': 'Analyses juridiques',
+  'content.edit': 'Modifier les contenus, documents, formations et contacts de son espace',
+  'hr.requests.create': 'Demander une formation ou un recrutement',
+  'hr.requests.process': 'Traiter les demandes de formation et de recrutement',
   admin: 'Administration du portail',
   'users.manage': 'Gérer les comptes et les droits',
   'users.manage.limited':

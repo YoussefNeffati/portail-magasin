@@ -49,6 +49,11 @@ const MATRIX: Readonly<Record<Permission, readonly Role[]>> = {
   'legal.view': ['MRDR', 'HQ_LEGAL', 'DIRECTION', 'ADMIN'],
   'legal.edit': ['HQ_LEGAL', 'DIRECTION', 'ADMIN'],
   'legal.analytics': ['HQ_LEGAL', 'DIRECTION', 'ADMIN'],
+  // Contenus (phase 7, E4) : chaque service du siège édite les contenus de son espace ; les
+  // contenus communs relèvent de l'administrateur.
+  'content.edit': [...HQ, 'ADMIN'],
+  'hr.requests.create': ['STORE', 'MRDR'],
+  'hr.requests.process': ['HQ_HR', 'ADMIN'],
   admin: ['ADMIN'],
   'users.manage': ['ADMIN'],
   // Accordé personnellement au compte DRH (UserPermissionGrant), jamais à un profil entier.

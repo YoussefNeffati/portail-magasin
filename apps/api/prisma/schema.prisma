@@ -73,6 +73,8 @@ model Store {
   inspections     LaborInspectionVisit[]
   legalCases      LegalCase[]
   safetyActions   SafetyCommissionAction[]
+  documents       Document[]
+  staffRequests   StaffRequest[]
 
   @@index([legalEntityId])
   @@index([regionalManagerId])
@@ -1195,6 +1197,145 @@ model SafetyCommissionAction {
   store Store @relation(fields: [storeId], references: [id])
 
   @@index([storeId, status, dueDate])
+}
+
+// ─── Contenus, documents, formations, contacts, préférences (phase 7) ─────────────────────────
+
+/// Procédure, fiche ou page éditoriale (Markdown assaini au rendu), versionnée.
+model ContentPage {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// Espace (HR, LEGAL, TECHNICAL, IT, FINANCE) ou GENERAL.
+  space     String
+  slug      String
+  title     String
+  kind      String
+  banner    Banner?
+  order     Int      @default(0)
+  status    String
+  body      String
+  version   Int      @default(1)
+  updatedBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  versions ContentVersion[]
+
+  @@unique([space, slug])
+}
+
+/// Version d'un contenu : jamais modifiée, sert à l'historique et au retour arrière.
+model ContentVersion {
+  id        String   @id @default(uuid()) @db.Uuid
+  pageId    String   @db.Uuid
+  version   Int
+  title     String
+  status    String
+  body      String
+  note      String?
+  createdBy String
+  createdAt DateTime @default(now())
+
+  page ContentPage @relation(fields: [pageId], references: [id])
+
+  @@unique([pageId, version])
+}
+
+/// Document de référence (livret, charte, modèle) ou propre à un magasin (DUERP).
+model Document {
+  id           String   @id @default(uuid()) @db.Uuid
+  type         String
+  title        String
+  banner       Banner?
+  storeId      String?  @db.Uuid
+  version      Int      @default(1)
+  documentDate DateTime @db.Date
+  storageKey   String   @unique
+  fileName     String
+  contentType  String
+  size         Int
+  sha256       String
+  uploadedById String   @db.Uuid
+  createdAt    DateTime @default(now())
+
+  store Store? @relation(fields: [storeId], references: [id])
+
+  @@index([type, storeId, createdAt])
+}
+
+model Training {
+  id            String   @id @default(uuid()) @db.Uuid
+  title         String
+  category      String
+  audience      String   @default("")
+  durationHours Int?
+  reference     String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  requests StaffRequest[]
+}
+
+/// Demande de formation ou de recrutement (magasin, MR/DR), traitée par la RH.
+model StaffRequest {
+  id               String    @id @default(uuid()) @db.Uuid
+  kind             String
+  storeId          String    @db.Uuid
+  trainingId       String?   @db.Uuid
+  jobTitle         String?
+  headcount        Int?
+  desiredDate      DateTime? @db.Date
+  details          String
+  status           String    @default("NEW")
+  response         String?
+  createdById      String    @db.Uuid
+  declarantName    String?
+  declarantRole    String?
+  viaSharedAccount Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  store    Store     @relation(fields: [storeId], references: [id])
+  training Training? @relation(fields: [trainingId], references: [id])
+
+  @@index([storeId, status, createdAt])
+}
+
+model Contact {
+  id        String   @id @default(uuid()) @db.Uuid
+  category  String
+  name      String
+  role      String?
+  phone     String?
+  email     String?
+  banner    Banner?
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Derniers éléments consultés, par utilisateur (côté serveur).
+model RecentItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  type       String
+  resourceId String
+  label      String
+  link       String
+  viewedAt   DateTime @default(now())
+
+  @@unique([userId, type, resourceId])
+  @@index([userId, viewedAt])
+}
+
+/// Préférence d'un utilisateur (filtres mémorisés, tris, notifications).
+model UserPreference {
+  userId    String   @db.Uuid
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, key])
 }
 
 // ─── Transverses ────────────────────────────────────────────────────────────────────────────────
