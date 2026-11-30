@@ -77,7 +77,7 @@ export function SafeFundsPage() {
         </div>
         {!isStore && (
           <div className="field">
-            <label htmlFor="fonds-recherche">Magasin</label>
+            <label htmlFor="fonds-recherche">Rechercher un magasin</label>
             <input
               id="fonds-recherche"
               type="search"
