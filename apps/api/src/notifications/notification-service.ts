@@ -1,4 +1,9 @@
-import { SERVICE_SPACE, type InterventionService, type Permission } from '@portail/shared';
+import {
+  SERVICE_SPACE,
+  type InterventionService,
+  type Permission,
+  type Space,
+} from '@portail/shared';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import type { MailOutboxService } from '../mail/outbox.js';
 import { SPACE_LIMITED_ROLES } from '../policy/defaults.js';
@@ -60,6 +65,16 @@ export class NotificationService {
     permission: Permission,
     db: Db = this.prisma,
   ): Promise<string[]> {
+    return this.spaceHandlers(SERVICE_SPACE[service], legalEntityId, permission, db);
+  }
+
+  /** Comptes actifs détenant une permission dans un espace (RH, Flux financier…) pour une entité. */
+  async spaceHandlers(
+    space: Space,
+    legalEntityId: string,
+    permission: Permission,
+    db: Db = this.prisma,
+  ): Promise<string[]> {
     const roles = (
       await db.permissionGrant.findMany({ where: { permission }, select: { role: true } })
     ).map((grant) => grant.role);
@@ -72,7 +87,6 @@ export class NotificationService {
       },
       select: { id: true, role: true, spaceAccesses: { select: { space: true } } },
     });
-    const space = SERVICE_SPACE[service];
     return users
       .filter(
         (user) =>

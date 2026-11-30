@@ -13,6 +13,9 @@ import type { AppConfig } from './config/env.js';
 import { auditRoutes } from './audit/routes.js';
 import { FinanceAuditService } from './finance/audits.js';
 import { financeRoutes } from './finance/routes.js';
+import { HrComplianceService } from './hr/compliance.js';
+import { hrRoutes } from './hr/routes.js';
+import { SanctionService } from './hr/sanctions.js';
 import { InterventionService } from './interventions/intervention-service.js';
 import { interventionRoutes } from './interventions/routes.js';
 import { WorkOrderService } from './interventions/work-orders.js';
@@ -53,6 +56,7 @@ declare module 'fastify' {
     routeRegistry: RegisteredRoute[];
     interventions: InterventionService;
     financeAudits: FinanceAuditService;
+    hrCompliance: HrComplianceService;
   }
 }
 
@@ -146,6 +150,10 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   const financeAudits = new FinanceAuditService(services);
   app.decorate('financeAudits', financeAudits);
   await app.register(financeRoutes({ audits: financeAudits }), { services });
+  const sanctions = new SanctionService(services);
+  const hrCompliance = new HrComplianceService(services, sanctions);
+  app.decorate('hrCompliance', hrCompliance);
+  await app.register(hrRoutes({ sanctions, compliance: hrCompliance }), { services });
   await app.register(userAdminRoutes, { services });
   await app.register(auditRoutes, { services });
   deps.extraRoutes?.(app, services);

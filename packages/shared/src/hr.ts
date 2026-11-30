@@ -411,3 +411,17 @@ export const inspectionSchema = z.object({
 export type InspectionDto = z.infer<typeof inspectionSchema>;
 
 export const receiptSchema = z.object({ id: z.uuid(), number: z.string() });
+
+/** Paramètres RH (administrateur) : manquements, règles d'alerte, conservation, destinataires. */
+export const hrAdminSettingsSchema = z.object({
+  misconducts: hrSettingsSchema.shape.misconducts,
+  compliance: hrComplianceSettingsSchema,
+});
+export type HrAdminSettings = z.infer<typeof hrAdminSettingsSchema>;
+
+/** Exercice des droits : identification d'un salarié cité dans des dossiers. */
+export const personCriteriaSchema = z.object({
+  firstName: z.string().trim().min(1).max(80),
+  lastName: z.string().trim().min(1).max(80),
+  employeeNumber: z.string().trim().max(30).nullable().optional(),
+});
