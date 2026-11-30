@@ -298,6 +298,12 @@ const accounts: AccountSeed[] = [
     entities: [entityA.id, entityB.id],
   },
   {
+    email: 'informatique@example.test',
+    firstName: 'Informatique',
+    role: 'HQ_IT',
+    entities: [entityA.id, entityB.id],
+  },
+  {
     email: 'mr.nord@example.test',
     firstName: 'Marc',
     role: 'MRDR',

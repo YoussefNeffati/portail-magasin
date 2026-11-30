@@ -65,8 +65,10 @@ function Block({
   open?: boolean;
   children: ReactNode;
 }) {
+  // Ouverture choisie à l'affichage seulement : un rechargement ne replie pas le bloc en cours.
+  const [initiallyOpen] = useState(open);
   return (
-    <details className="card action-block" open={open}>
+    <details className="card action-block" open={initiallyOpen}>
       <summary>{title}</summary>
       {children}
     </details>

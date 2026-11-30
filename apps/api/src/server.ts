@@ -40,14 +40,15 @@ const app = await buildApp({
   webDistPath: resolveWebDistPath(config),
 });
 
+await app.listen({ host: config.HOST, port: config.PORT });
+const stopJobs = startJobs(app);
+
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, 'Arrêt du serveur');
+  stopJobs();
   await app.close();
   await prisma.$disconnect();
   process.exit(0);
 };
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
 process.once('SIGINT', () => void shutdown('SIGINT'));
-
-await app.listen({ host: config.HOST, port: config.PORT });
-startJobs(app);
