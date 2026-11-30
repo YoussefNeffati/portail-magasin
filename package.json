@@ -1,0 +1,46 @@
+{
+  "name": "portail-magasin",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0 <23",
+    "pnpm": ">=10.28.0 <11"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @portail/api --filter @portail/web dev",
+    "build": "pnpm --recursive --filter './apps/*' build",
+    "start": "pnpm --filter @portail/api start",
+    "test": "pnpm --recursive test",
+    "test:e2e": "pnpm build && playwright test",
+    "lint": "eslint . --max-warnings 0 && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "pnpm --recursive typecheck",
+    "db:migrate": "pnpm --filter @portail/api db:migrate",
+    "db:migrate:deploy": "pnpm --filter @portail/api db:migrate:deploy",
+    "seed:demo": "pnpm --filter @portail/api seed:demo",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "eslint --max-warnings 0 --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml,css,html}": "prettier --write --ignore-unknown"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.7",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.14.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

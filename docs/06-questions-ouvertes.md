@@ -82,6 +82,7 @@ Statuts : **À trancher** · **Hypothèse retenue** · **Tranché** (avec date e
 | F4 | Volume attendu de photos et durée de conservation ? | Photos réduites à 2 Mo côté navigateur, conservation alignée sur le dossier | Technique | Phase 3 |
 | F5 | Appareils et navigateurs utilisés en magasin ? Gestion des appareils par la DSI ? | Smartphones et tablettes récents, Chrome/Safari/Edge, PWA | DSI, exploitation | Phase 0 |
 | F6 | Qui assure le support et la maintenance, avec quel délai ? | À définir avant production | Direction, DSI | Phase 9 |
+| F7 | Contraintes de la DSI sur le dépôt et l'outillage : version de Node, registre de paquets (npm public ou miroir interne), hébergement Git et CI, branches protégées ? | **À trancher.** Hypothèse retenue en phase 0 : Node 22 LTS (Node 20 arrive en fin de support), pnpm 10, registre npm public, GitHub Actions ; `main` protégée, une PR par fonctionnalité | DSI | Phase 0 |
 
 ## G · Gouvernance et propriété
 
