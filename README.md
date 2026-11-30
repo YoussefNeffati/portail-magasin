@@ -3,8 +3,9 @@
 Application web interne pour les directeurs de magasin, les managers régionaux, le siège et la direction :
 demandes d'intervention, flux financier, RH, juridique, contenus et pilotage.
 
-> État : **phase 1, authentification, rôles, périmètre et journal d'audit**. Aucun module métier n'est encore
-> développé. Ce dépôt ne contient aucune donnée réelle de l'entreprise.
+> État : **phase 2, référentiels** (magasins, organigramme, prestataires, inventaire, import/export Excel), sur
+> le socle d'authentification et de droits de la phase 1. Ce dépôt ne contient aucune donnée réelle de
+> l'entreprise.
 
 ## Démarrage en 5 commandes
 
@@ -35,10 +36,12 @@ pnpm dev
 - Front : <http://localhost:5173> (Vite, avec proxy vers l'API).
 - API : <http://localhost:3000/health> et <http://localhost:3000/ready> (vérifie la base).
 
-Pour se connecter en local, charger des comptes fictifs avec `pnpm seed:demo` : le script affiche une seule fois
-les codes des comptes magasin et, si `SEED_DEMO_PASSWORD` est vide, le mot de passe des comptes personnels
-(`admin@demo.example`, `drh@demo.example`, `technique@demo.example`, `mr@demo.example`). Les profils du siège,
-de la direction et l'administrateur doivent activer la double authentification à la première connexion.
+Pour se connecter en local, charger des données fictives avec `pnpm seed:demo` : 2 entités, 12 magasins, un
+organigramme (3 MR, 1 DR, 2 chargés RH), 8 prestataires, un inventaire et des comptes (`admin@example.test`,
+`drh@example.test`, `technique@example.test`, `mr.nord@example.test`, `dr.est@example.test`). Le script affiche une
+seule fois les codes des comptes magasin et, si `SEED_DEMO_PASSWORD` est vide, le mot de passe des comptes
+personnels. Les profils du siège, de la direction et l'administrateur activent la double authentification à la
+première connexion. Formats d'import : `docs/formats-import.md`.
 
 ## Tests
 
