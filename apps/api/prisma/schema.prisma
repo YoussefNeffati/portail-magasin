@@ -60,9 +60,10 @@ model Store {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  legalEntity     LegalEntity       @relation(fields: [legalEntityId], references: [id])
-  regionalManager Person?           @relation("StoreRegionalManager", fields: [regionalManagerId], references: [id])
-  hrOfficer       Person?           @relation("StoreHrOfficer", fields: [hrOfficerId], references: [id])
+  legalEntity     LegalEntity           @relation(fields: [legalEntityId], references: [id])
+  interventions   InterventionRequest[]
+  regionalManager Person?               @relation("StoreRegionalManager", fields: [regionalManagerId], references: [id])
+  hrOfficer       Person?               @relation("StoreHrOfficer", fields: [hrOfficerId], references: [id])
   userAccesses    UserStoreAccess[]
   equipment       Equipment[]
 
@@ -133,6 +134,8 @@ model Provider {
   updatedAt     DateTime        @updatedAt
 
   legalEntity    LegalEntity?            @relation(fields: [legalEntityId], references: [id])
+  interventions  InterventionRequest[]
+  workOrders     WorkOrder[]
   contacts       ProviderContact[]
   dispatchEmails ProviderDispatchEmail[]
 
@@ -449,4 +452,289 @@ model AuditLog {
   @@index([actorUserId, occurredAt])
   @@index([action, occurredAt])
   @@index([resourceType, resourceId])
+}
+
+// ─── Demandes d'intervention (phase 3) ──────────────────────────────────────────────────────────
+
+enum InterventionService {
+  TECHNICAL
+  IT
+  LEGAL_COOWNERSHIP
+}
+
+enum Urgency {
+  BLOCKING
+  VERY_URGENT
+  URGENT
+  STANDARD
+  EQUIPMENT_ORDER
+}
+
+enum InterventionStatus {
+  NEW
+  ACCEPTED
+  TO_CLARIFY
+  REFUSED
+  INTERVENTION_REQUESTED
+  AWAITING_QUOTE
+  QUOTE_APPROVED_INTERVENTION
+  DONE_AWAITING_INVOICE
+  DONE_UNDER_CONTRACT
+  DONE_INVOICED
+  CANCELLED
+  STANDBY
+}
+
+/// Demande d'intervention (DI). Numéro lisible généré dans la transaction de création (docs/04).
+model InterventionRequest {
+  id                      String              @id @default(uuid()) @db.Uuid
+  number                  String              @unique
+  storeId                 String              @db.Uuid
+  service                 InterventionService
+  breakdownType           String
+  urgency                 Urgency
+  description             String
+  comment                 String?
+  status                  InterventionStatus  @default(NEW)
+  /// Motif du dernier refus ou de la dernière demande de précisions.
+  statusReason            String?
+  createdById             String              @db.Uuid
+  /// Colonnes de déclarant (docs/02, transverses).
+  declarantName           String?
+  declarantRole           String?
+  viaSharedAccount        Boolean             @default(false)
+  providerId              String?             @db.Uuid
+  deadline                DateTime?           @db.Date
+  activity                String?
+  amountExcludingTaxCents Int?
+  startDate               DateTime?           @db.Date
+  endDate                 DateTime?           @db.Date
+  arrivalAt               DateTime?
+  departureAt             DateTime?
+  qualityRating           Int?
+  /// Commentaire interne au siège, jamais renvoyé à un magasin.
+  hqComment               String?
+  acceptedAt              DateTime?
+  closedAt                DateTime?
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+  deletedAt               DateTime?
+
+  store       Store                    @relation(fields: [storeId], references: [id])
+  provider    Provider?                @relation(fields: [providerId], references: [id])
+  events      InterventionEvent[]
+  attachments InterventionAttachment[]
+  quotes      Quote[]
+  invoices    Invoice[]
+  workOrders  WorkOrder[]
+  reminders   Reminder[]
+
+  @@index([storeId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([providerId])
+}
+
+/// Chronologie d'un dossier : non modifiable (déclencheur), visible du magasin ou interne au siège.
+model InterventionEvent {
+  id               String   @id @default(uuid()) @db.Uuid
+  requestId        String   @db.Uuid
+  type             String
+  authorId         String?  @db.Uuid
+  authorLabel      String
+  declarantName    String?
+  declarantRole    String?
+  viaSharedAccount Boolean  @default(false)
+  text             String?
+  data             Json?
+  visibleToStore   Boolean
+  createdAt        DateTime @default(now())
+
+  request InterventionRequest @relation(fields: [requestId], references: [id])
+
+  @@index([requestId, createdAt])
+}
+
+enum AttachmentKind {
+  PHOTO
+  QUOTE
+  INVOICE
+  WORK_ORDER
+  OTHER
+}
+
+enum ScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+}
+
+model InterventionAttachment {
+  id             String         @id @default(uuid()) @db.Uuid
+  requestId      String         @db.Uuid
+  kind           AttachmentKind
+  storageKey     String         @unique
+  /// Nom affiché (nettoyé) ; le fichier stocké a un nom régénéré par le serveur.
+  fileName       String
+  contentType    String
+  size           Int
+  sha256         String
+  scanStatus     ScanStatus     @default(PENDING)
+  visibleToStore Boolean
+  uploadedById   String         @db.Uuid
+  createdAt      DateTime       @default(now())
+
+  request InterventionRequest @relation(fields: [requestId], references: [id])
+
+  @@index([requestId])
+}
+
+enum QuoteStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Quote {
+  id           String      @id @default(uuid()) @db.Uuid
+  requestId    String      @db.Uuid
+  reference    String
+  amountCents  Int
+  receivedAt   DateTime    @db.Date
+  status       QuoteStatus @default(PENDING)
+  attachmentId String?     @db.Uuid
+  createdById  String      @db.Uuid
+  decidedById  String?     @db.Uuid
+  decidedAt    DateTime?
+  createdAt    DateTime    @default(now())
+
+  request InterventionRequest @relation(fields: [requestId], references: [id])
+
+  @@index([requestId])
+}
+
+model Invoice {
+  id           String   @id @default(uuid()) @db.Uuid
+  requestId    String   @db.Uuid
+  reference    String
+  amountCents  Int
+  invoiceDate  DateTime @db.Date
+  attachmentId String?  @db.Uuid
+  createdById  String   @db.Uuid
+  createdAt    DateTime @default(now())
+
+  request     InterventionRequest @relation(fields: [requestId], references: [id])
+  validations PaymentValidation[]
+
+  @@index([requestId])
+}
+
+/// Validation du paiement en deux étapes (pay.1, pay.2), selon les seuils (C1).
+model PaymentValidation {
+  id            String   @id @default(uuid()) @db.Uuid
+  invoiceId     String   @db.Uuid
+  step          Int
+  validatedById String   @db.Uuid
+  validatedBy   String
+  validatedAt   DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@unique([invoiceId, step])
+}
+
+enum WorkOrderStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+/// Bon d'intervention : PDF généré depuis un modèle versionné, envoyé au prestataire par la file d'envoi.
+model WorkOrder {
+  id              String          @id @default(uuid()) @db.Uuid
+  requestId       String          @db.Uuid
+  providerId      String          @db.Uuid
+  templateVersion Int
+  recipients      String[]
+  fromAddress     String?
+  status          WorkOrderStatus @default(QUEUED)
+  attempts        Int             @default(0)
+  lastError       String?
+  sentAt          DateTime?
+  attachmentId    String          @db.Uuid
+  outboxId        String          @unique @db.Uuid
+  createdById     String          @db.Uuid
+  createdAt       DateTime        @default(now())
+
+  request  InterventionRequest @relation(fields: [requestId], references: [id])
+  provider Provider            @relation(fields: [providerId], references: [id])
+
+  @@index([requestId])
+}
+
+model Reminder {
+  id          String    @id @default(uuid()) @db.Uuid
+  requestId   String    @db.Uuid
+  dueAt       DateTime
+  note        String
+  createdById String    @db.Uuid
+  doneAt      DateTime?
+  notifiedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  request InterventionRequest @relation(fields: [requestId], references: [id])
+
+  @@index([dueAt, doneAt])
+}
+
+// ─── Transverses ────────────────────────────────────────────────────────────────────────────────
+
+/// Paramètre éditable par l'administrateur. Clé « nom » ou « nom@entité » pour une valeur propre à
+/// une entité (ex. boîte d'envoi). Valeurs par défaut chargées par migration.
+model Setting {
+  key         String   @id
+  value       Json
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  type      String
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+enum OutboxStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+/// File d'envoi des mails avec reprise (docs/01) : un échec n'est jamais perdu.
+model MailOutbox {
+  id            String       @id @default(uuid()) @db.Uuid
+  sender        String
+  fromAddress   String?
+  to            String[]
+  cc            String[]
+  subject       String
+  text          String
+  /// Pièces jointes : clés de stockage (jamais le contenu en base).
+  attachments   Json?
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  maxAttempts   Int          @default(6)
+  nextAttemptAt DateTime     @default(now())
+  lastError     String?
+  sentAt        DateTime?
+  createdAt     DateTime     @default(now())
+
+  @@index([status, nextAttemptAt])
 }
