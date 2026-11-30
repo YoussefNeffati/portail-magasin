@@ -55,12 +55,10 @@ export const DEFAULT_SPACES: Readonly<Partial<Record<Role, readonly Space[]>>> =
 export const SPACE_LIMITED_ROLES: readonly Role[] = [...HQ, 'HQ_CONSULT'];
 
 /**
- * Profils transverses : accès aux deux entités et double authentification obligatoire
- * (docs/03, règle 10 ; question B5). HQ_CONSULT n'en fait pas partie tant que B5 n'est pas tranchée.
+ * Profils limités à une seule entité (docs/03, règle 11 ; hypothèse prudente pour HQ_CONSULT, B7).
+ * Les autres profils (administrateur, direction, siège par service) peuvent accéder aux deux
+ * entités ; dès qu'un compte en a plus d'une, la double authentification est obligatoire.
  */
-export const TRANSVERSE_ROLES: readonly Role[] = ['ADMIN', 'DIRECTION', ...HQ];
-
-/** Profils limités à une seule entité (docs/03, règle 11 ; hypothèse prudente pour HQ_CONSULT). */
 export const SINGLE_ENTITY_ROLES: readonly Role[] = ['STORE', 'MRDR', 'HQ_CONSULT'];
 
 /** Rôles qu'un détenteur de users.manage.limited (compte DRH) ne peut ni créer ni modifier. */

@@ -30,6 +30,11 @@ Statuts : **À trancher** · **Hypothèse retenue** · **Tranché** (avec date e
 | A6 | MR et DR ont-ils des comptes individuels ? Le rattachement MR → DR existe-t-il (il est vide dans le prototype) ? | Comptes individuels ; rattachement saisi dans l'organigramme | Exploitation | Phase 2 |
 | A7 | Que doit voir un magasin « sans DR » (côté Franprix, il n'y en a pas pour le moment) ? | Pas de destinataire DR, périmètre par MR uniquement | Exploitation | Phase 3 |
 | A8 | Un compte magasin partagé peut-il consulter le détail des dossiers disciplinaires de son magasin, ou seulement déposer une demande et voir son statut ? | Dépôt et statut seulement ; le détail est réservé à la RH, au MR et au DR | DRH | Phase 5 |
+| A9 | Comment identifie-t-on « le compte DRH » ? Un rôle à part, ou une personne du siège RH ? | **À trancher.** Hypothèse retenue en phase 1 : un compte `HQ_HR` à qui l'administrateur accorde **personnellement** la permission `users.manage.limited` (table `UserPermissionGrant`). C'est le seul droit qui s'accorde à une personne ; tous les autres se règlent par profil | DRH, direction | Phase 1 |
+| A10 | Seuils anti-force brute et durées de session ? | **À trancher.** Valeurs prudentes, paramétrables par variables d'environnement : ralentissement après 5 échecs sur un compte et 30 sur une adresse IP, délai doublé à chaque échec de 30 s à 15 min, alerte au siège après 10 échecs sur un compte magasin ; sessions personnelles 60 min d'inactivité et 12 h maximum, sessions magasin 30 min et 12 h | DSI, exploitation | Phase 1 |
+| A11 | La double authentification est-elle proposée aux MR/DR (« proposée pour les autres » dans `docs/05`) ? | **À trancher.** Hypothèse : facultative pour un MR/DR limité à une entité (activable depuis « Mon compte »), obligatoire dès qu'un compte accède aux deux entités | DSI, direction | Phase 1 |
+| A12 | Périmètre d'un MR/DR avant l'organigramme (phase 2) ? | **Hypothèse retenue** : liste de magasins saisie par l'administrateur (`UserStoreAccess`), tous dans l'entité du MR/DR ; sera calculée depuis l'organigramme en phase 2 (A6) | Exploitation | Phase 2 |
+| A13 | Durée de conservation du journal d'audit, et purge ? | **À trancher.** Le journal est non modifiable (déclencheur en base) ; une purge réglementaire passera par une migration dédiée, une fois la durée fixée avec le DPO | DPO, DSI | Phase 8 |
 
 ## B · Organisation et référentiels
 
@@ -41,6 +46,7 @@ Statuts : **À trancher** · **Hypothèse retenue** · **Tranché** (avec date e
 | B4 | Quel format pour l'import initial (colonnes, encodage) ? | Colonnes du fichier de liste des magasins du prototype, à fournir en version fictive pour les tests | RH | Phase 2 |
 | B5 | Quels profils voient **les deux entités** et lesquels sont limités à une seule ? | **Tranché** : administrateur, direction, DRH et services du siège technique, informatique, juridique, finance voient les deux ; MR, DR et comptes magasin n'en voient qu'une. À confirmer : le profil siège en consultation | Direction | Phase 1 |
 | B6 | Les prestataires, contacts et adresses d'envoi sont-ils propres à chaque entité ou partagés ? | **Hypothèse retenue : propres à chaque entité**, avec la possibilité de marquer un élément « partagé » (entité vide) sans refonte | Direction, siège technique et informatique | Phase 2 |
+| B7 | Profil siège en consultation (`HQ_CONSULT`) : une entité ou les deux (suite de B5) ? | **À trancher.** Hypothèse prudente appliquée en phase 1 : **une seule entité** ; il suffira de le retirer de `SINGLE_ENTITY_ROLES` (`apps/api/src/policy/defaults.ts` et `apps/web/src/pages/admin/referentials.ts`) si la direction tranche pour les deux | Direction | Phase 1 |
 
 ## C · Demandes d'intervention
 

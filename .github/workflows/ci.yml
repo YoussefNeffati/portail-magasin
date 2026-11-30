@@ -13,9 +13,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Base éphémère du service PostgreSQL ci-dessous : identifiants factices, propres à la CI.
+  # Service PostgreSQL éphémère ci-dessous : identifiants factices, propres à la CI.
   DATABASE_URL: postgresql://portail:portail_ci@localhost:5432/portail
-  TEST_DATABASE_URL: postgresql://portail:portail_ci@localhost:5432/portail
+  # Bases recréées par les tests (nom en « _test » obligatoire).
+  TEST_DATABASE_URL: postgresql://portail:portail_ci@localhost:5432/portail_test
+  E2E_DATABASE_URL: postgresql://portail:portail_ci@localhost:5432/portail_e2e_test
 
 jobs:
   quality:
@@ -67,7 +69,7 @@ jobs:
       - name: Navigateur Playwright
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Test de fumée e2e
+      - name: Tests de bout en bout
         run: pnpm exec playwright test
 
       - name: Rapport Playwright
