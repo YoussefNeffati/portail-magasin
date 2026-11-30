@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { AppRoutes } from './AppRoutes';
+import { AuthProvider } from './auth/AuthContext';
 import { applyTheme, readStoredTheme } from './theme/theme';
 import './styles.css';
 
@@ -15,7 +16,9 @@ if (!root) throw new Error('Élément #root introuvable.');
 createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
-      <AppRoutes />
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </BrowserRouter>
   </StrictMode>,
 );

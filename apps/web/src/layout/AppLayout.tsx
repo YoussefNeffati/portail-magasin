@@ -1,8 +1,13 @@
 import { APP_NAME } from '@portail/shared';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { useAuth } from '../auth/auth-context';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
 export function AppLayout() {
+  const { session, hasPermission, logout } = useAuth();
+  const navigate = useNavigate();
+  const active = session?.stage === 'ACTIVE';
+
   return (
     <>
       <a className="skip-link" href="#contenu">
@@ -13,11 +18,32 @@ export function AppLayout() {
           {APP_NAME}
         </Link>
         <nav aria-label="Navigation principale" className="main-nav">
-          <NavLink to="/" end>
-            Accueil
-          </NavLink>
-          <NavLink to="/connexion">Connexion</NavLink>
+          {active ? (
+            <>
+              <NavLink to="/" end>
+                Accueil
+              </NavLink>
+              {hasPermission('users.manage', 'users.manage.limited') && (
+                <NavLink to="/admin/utilisateurs">Comptes</NavLink>
+              )}
+              {hasPermission('admin') && <NavLink to="/admin/journal">Journal</NavLink>}
+              <NavLink to="/profil">Mon compte</NavLink>
+            </>
+          ) : (
+            !session && <NavLink to="/connexion">Connexion</NavLink>
+          )}
         </nav>
+        {session && (
+          <button
+            type="button"
+            className="button-ghost"
+            onClick={() => {
+              void logout().then(() => navigate('/connexion', { replace: true }));
+            }}
+          >
+            Se déconnecter
+          </button>
+        )}
         <ThemeToggle />
       </header>
       <main id="contenu" className="app-main" tabIndex={-1}>

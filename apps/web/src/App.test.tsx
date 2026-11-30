@@ -1,49 +1,127 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from './AppRoutes';
+import { AuthProvider } from './auth/AuthContext';
+import { ANONYMOUS, activeSession, mockApi } from './test/mockApi';
 
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <AppRoutes />
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </MemoryRouter>,
   );
 }
 
-describe('coquille de l’application', () => {
-  it('affiche l’accueil en français avec la navigation', () => {
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('coquille et navigation', () => {
+  it('renvoie vers la connexion sans session', async () => {
+    mockApi({ 'GET /auth/session': ANONYMOUS });
     renderAt('/');
-    expect(screen.getByRole('heading', { level: 1, name: 'Accueil' })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Navigation principale' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Aller au contenu' })).toHaveAttribute(
       'href',
       '#contenu',
     );
   });
 
-  it('affiche une page introuvable pour une adresse inconnue', () => {
-    renderAt('/nexiste-pas');
-    expect(screen.getByRole('heading', { name: 'Page introuvable' })).toBeInTheDocument();
+  it('affiche l’accueil et masque l’administration sans le droit correspondant', async () => {
+    mockApi({ 'GET /auth/session': activeSession() });
+    renderAt('/');
+    expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
+    expect(screen.getByText(/profil « Siège – Technique »/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Comptes' })).not.toBeInTheDocument();
   });
 
-  it('navigue vers la connexion', async () => {
+  it('affiche l’administration avec le droit, mais refuse la page sinon', async () => {
+    mockApi({ 'GET /auth/session': activeSession({ permissions: ['users.manage'] }) });
     renderAt('/');
-    await userEvent.click(screen.getByRole('link', { name: 'Connexion' }));
-    expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Comptes' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Journal' })).not.toBeInTheDocument();
+  });
+
+  it('montre « Accès refusé » en forçant l’URL d’une page sans droit', async () => {
+    mockApi({ 'GET /auth/session': activeSession() });
+    renderAt('/admin/journal');
+    expect(await screen.findByRole('heading', { name: 'Accès refusé' })).toBeInTheDocument();
+  });
+
+  it('renvoie vers la saisie du code si la double authentification est attendue', async () => {
+    mockApi({ 'GET /auth/session': activeSession({ stage: 'MFA_REQUIRED' }) });
+    renderAt('/');
+    expect(
+      await screen.findByRole('heading', { name: 'Code de vérification' }),
+    ).toBeInTheDocument();
+  });
+
+  it('affiche une page introuvable pour une adresse inconnue', async () => {
+    mockApi({ 'GET /auth/session': ANONYMOUS });
+    renderAt('/nexiste-pas');
+    expect(await screen.findByRole('heading', { name: 'Page introuvable' })).toBeInTheDocument();
   });
 });
 
-describe('page de connexion factice', () => {
-  it('ne transmet aucun identifiant et affiche un message', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+describe('connexion', () => {
+  it('connecte, puis ouvre l’accueil', async () => {
+    let authenticated = false;
+    mockApi({
+      'GET /auth/session': () => (authenticated ? activeSession() : ANONYMOUS),
+      'POST /auth/login': () => {
+        authenticated = true;
+        return { body: { stage: 'ACTIVE' } };
+      },
+    });
     renderAt('/connexion');
-    await userEvent.type(screen.getByLabelText('Identifiant'), 'directeur@example.test');
-    await userEvent.type(screen.getByLabelText('Mot de passe ou code d’accès'), 'fictif');
+    await userEvent.type(await screen.findByLabelText('Identifiant'), 'personne@example.test');
+    await userEvent.type(screen.getByLabelText('Mot de passe'), 'phrase de passe fictive');
     await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
-    expect(screen.getByRole('status')).toHaveTextContent('pas encore disponible');
-    expect(fetchSpy).not.toHaveBeenCalled();
-    fetchSpy.mockRestore();
+    expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
+  });
+
+  it('adapte le libellé du secret pour un Gescode', async () => {
+    mockApi({ 'GET /auth/session': ANONYMOUS });
+    renderAt('/connexion');
+    await userEvent.type(await screen.findByLabelText('Identifiant'), '900001');
+    expect(screen.getByLabelText('Code d’accès du magasin')).toBeInTheDocument();
+  });
+
+  it('affiche le message d’erreur du serveur', async () => {
+    mockApi({
+      'GET /auth/session': ANONYMOUS,
+      'POST /auth/login': {
+        status: 401,
+        body: {
+          error: {
+            code: 'UNAUTHENTICATED',
+            message: 'Identifiant ou mot de passe incorrect.',
+            correlationId: 't',
+          },
+        },
+      },
+    });
+    renderAt('/connexion');
+    await userEvent.type(await screen.findByLabelText('Identifiant'), 'personne@example.test');
+    await userEvent.type(screen.getByLabelText('Mot de passe'), 'faux');
+    await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Identifiant ou mot de passe incorrect.',
+    );
+  });
+
+  it('envoie le jeton CSRF avec une requête qui modifie des données', async () => {
+    const { calls } = mockApi({
+      'GET /auth/session': activeSession(),
+      'POST /auth/logout': { status: 204 },
+    });
+    renderAt('/');
+    await userEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }));
+    const logout = calls.find((call) => call.path === '/auth/logout');
+    expect(logout?.headers['x-csrf-token']).toBe('jeton-csrf-de-test');
   });
 });
