@@ -5,6 +5,7 @@ import { canActOn, interventionView } from '../policy/interventions.js';
 import { can, type Principal } from '../policy/policy.js';
 import { actorOf } from '../policy/principal.js';
 import type { AppServices } from '../services.js';
+import { declarantColumns } from '../declarant.js';
 import type { FastifyRequest } from 'fastify';
 import type { InterventionService } from './intervention-service.js';
 import {
@@ -36,6 +37,8 @@ export class AttachmentService {
       visibleToStore: boolean;
       fileName: string | undefined;
       content: Buffer | null;
+      /** Obligatoire depuis un compte magasin partagé (vérifié ici). */
+      declarant?: unknown;
     },
     request: FastifyRequest,
   ) {
@@ -51,6 +54,10 @@ export class AttachmentService {
         }) && STORE_KINDS.includes(input.kind)
       : view === 'full' && canActOn(principal, 'di.edit', current);
     if (!allowed) throw new AppError('FORBIDDEN');
+    // Dépôt depuis un compte magasin : le déclarant est exigé et conservé dans l'historique.
+    const declarant = isStore
+      ? declarantColumns(principal, await this.interventions.person(principal), input.declarant)
+      : undefined;
     // Le corps n'est examiné qu'après le contrôle d'accès au dossier.
     const content = input.content;
     if (!content || content.length === 0)
@@ -88,6 +95,7 @@ export class AttachmentService {
         text: row.fileName,
         data: { attachmentId: row.id, kind: input.kind },
         visibleToStore,
+        ...(declarant ? { declarant } : {}),
       });
       await audit.record(
         {

@@ -324,6 +324,10 @@ export function interventionRoutes(
           querystring: z.object({
             kind: z.enum(['PHOTO', 'QUOTE', 'INVOICE', 'OTHER']).default('PHOTO'),
             visibleToStore: z.stringbool().default(true),
+            /** Déclarant d'un dépôt depuis un compte magasin (le corps est le fichier lui-même). */
+            declarantFirstName: z.string().max(200).optional(),
+            declarantLastName: z.string().max(200).optional(),
+            declarantJobTitle: z.string().max(200).optional(),
           }),
           response: { 201: attachmentSchema },
         },
@@ -344,6 +348,11 @@ export function interventionRoutes(
             visibleToStore: request.query.visibleToStore,
             fileName,
             content: Buffer.isBuffer(request.body) ? request.body : null,
+            declarant: {
+              firstName: request.query.declarantFirstName,
+              lastName: request.query.declarantLastName,
+              jobTitle: request.query.declarantJobTitle,
+            },
           },
           request,
         );

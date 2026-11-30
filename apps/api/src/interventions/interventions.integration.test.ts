@@ -16,6 +16,11 @@ import { describeDb, MemoryMailbox, testApp, testPrisma } from '../test/helpers.
 
 const prisma = testPrisma();
 const DECLARANT = { firstName: 'Prénom', lastName: 'Fictif', jobTitle: 'Adjoint' };
+const DECLARANT_QUERY = new URLSearchParams({
+  declarantFirstName: DECLARANT.firstName,
+  declarantLastName: DECLARANT.lastName,
+  declarantJobTitle: DECLARANT.jobTitle,
+}).toString();
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('photo fictive')]);
 const PDF = Buffer.from('%PDF-1.4\n% document fictif\n');
 
@@ -254,7 +259,7 @@ describeDb('demandes d’intervention (intégration)', () => {
     const attachment = (
       await shopA.request({
         method: 'POST',
-        url: `/interventions/${id}/attachments?kind=PHOTO`,
+        url: `/interventions/${id}/attachments?kind=PHOTO&${DECLARANT_QUERY}`,
         headers: { 'content-type': 'image/jpeg' },
         payload: JPEG,
       })
@@ -448,9 +453,17 @@ describeDb('demandes d’intervention (intégration)', () => {
   describe('pièces jointes', () => {
     it('vérifie le contenu réel, refuse un virus, et sert le fichier par un lien signé temporaire', async () => {
       const { id } = (await newRequest(shopA)).json<{ id: string }>();
-      const fake = await shopA.request({
+      const anonymous = await shopA.request({
         method: 'POST',
         url: `/interventions/${id}/attachments`,
+        headers: { 'content-type': 'image/jpeg' },
+        payload: JPEG,
+      });
+      expect(anonymous.statusCode).toBe(400);
+      expect(anonymous.json<{ error: { message: string } }>().error.message).toContain('fonction');
+      const fake = await shopA.request({
+        method: 'POST',
+        url: `/interventions/${id}/attachments?${DECLARANT_QUERY}`,
         headers: { 'content-type': 'image/jpeg' },
         payload: Buffer.from('MZ pas une image'),
       });
@@ -461,7 +474,7 @@ describeDb('demandes d’intervention (intégration)', () => {
       ]);
       const virus = await shopA.request({
         method: 'POST',
-        url: `/interventions/${id}/attachments?kind=OTHER`,
+        url: `/interventions/${id}/attachments?kind=OTHER&${DECLARANT_QUERY}`,
         headers: { 'content-type': 'application/pdf' },
         payload: eicar,
       });
@@ -470,7 +483,7 @@ describeDb('demandes d’intervention (intégration)', () => {
 
       const uploaded = await shopA.request({
         method: 'POST',
-        url: `/interventions/${id}/attachments`,
+        url: `/interventions/${id}/attachments?${DECLARANT_QUERY}`,
         headers: {
           'content-type': 'image/jpeg',
           'x-file-name': encodeURIComponent('../../etc/photo.JPG'),

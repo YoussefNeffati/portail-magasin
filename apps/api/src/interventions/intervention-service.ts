@@ -139,7 +139,7 @@ export class InterventionService {
     return name || principal.login;
   }
 
-  private async person(principal: Principal) {
+  async person(principal: Principal) {
     return this.services.prisma.user.findUniqueOrThrow({
       where: { id: principal.userId },
       select: { firstName: true, lastName: true },
