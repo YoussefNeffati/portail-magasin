@@ -72,20 +72,23 @@ describe('identifiant de corrélation', () => {
 
 describe('gestion d’erreurs uniforme', () => {
   async function appWithTestRoutes() {
-    const instance = await testApp();
-    const typed = instance.withTypeProvider<ZodTypeProvider>();
-    typed.post(
-      '/test/validation',
-      { schema: { body: z.object({ name: z.string().min(2) }) } },
-      () => ({ ok: true }),
-    );
-    typed.get('/test/app-error', () => {
-      throw new AppError('FORBIDDEN');
+    return testApp({
+      extraRoutes: (instance) => {
+        const typed = instance.withTypeProvider<ZodTypeProvider>();
+        const access = { access: { public: true as const } };
+        typed.post(
+          '/test/validation',
+          { config: access, schema: { body: z.object({ name: z.string().min(2) }) } },
+          () => ({ ok: true }),
+        );
+        typed.get('/test/app-error', { config: access }, () => {
+          throw new AppError('FORBIDDEN');
+        });
+        typed.get('/test/crash', { config: access }, () => {
+          throw new Error('détail interne à ne pas exposer');
+        });
+      },
     });
-    typed.get('/test/crash', () => {
-      throw new Error('détail interne à ne pas exposer');
-    });
-    return instance;
   }
 
   it('renvoie 404 au format stable pour une route inconnue', async () => {
@@ -151,6 +154,7 @@ describe('en-têtes de sécurité', () => {
     expect(csp).not.toContain('unsafe-inline');
     expect(response.headers['x-content-type-options']).toBe('nosniff');
     expect(response.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(response.headers['permissions-policy']).toContain('camera=(self)');
     expect(response.headers['strict-transport-security']).toBeUndefined();
   });
 

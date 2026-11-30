@@ -3,8 +3,8 @@
 Application web interne pour les directeurs de magasin, les managers régionaux, le siège et la direction :
 demandes d'intervention, flux financier, RH, juridique, contenus et pilotage.
 
-> État : **phase 0, socle technique**. Aucune fonctionnalité métier n'est encore développée. Ce dépôt ne
-> contient aucune donnée réelle de l'entreprise.
+> État : **phase 1, authentification, rôles, périmètre et journal d'audit**. Aucun module métier n'est encore
+> développé. Ce dépôt ne contient aucune donnée réelle de l'entreprise.
 
 ## Démarrage en 5 commandes
 
@@ -17,6 +17,8 @@ pnpm install
 ```bash
 cp .env.example .env
 ```
+
+Puis renseigner `AUTH_SECRET_KEY` dans `.env` (valeur à générer, par exemple avec `openssl rand -base64 32`).
 
 ```bash
 docker compose up -d
@@ -33,6 +35,19 @@ pnpm dev
 - Front : <http://localhost:5173> (Vite, avec proxy vers l'API).
 - API : <http://localhost:3000/health> et <http://localhost:3000/ready> (vérifie la base).
 
+Pour se connecter en local, charger des comptes fictifs avec `pnpm seed:demo` : le script affiche une seule fois
+les codes des comptes magasin et, si `SEED_DEMO_PASSWORD` est vide, le mot de passe des comptes personnels
+(`admin@demo.example`, `drh@demo.example`, `technique@demo.example`, `mr@demo.example`). Les profils du siège,
+de la direction et l'administrateur doivent activer la double authentification à la première connexion.
+
+## Tests
+
+- `pnpm test` : tests unitaires, plus les tests d'intégration sur PostgreSQL si `TEST_DATABASE_URL` est défini
+  (lu dans `.env` ; obligatoire en CI). Cette base est **supprimée et recréée** à chaque exécution : son nom doit
+  se terminer par `_test`, sinon les tests refusent de s'exécuter.
+- `pnpm test:e2e` : build, puis parcours Playwright (connexion avec double authentification, déconnexion,
+  réinitialisation) sur une base dédiée `E2E_DATABASE_URL` (par défaut `portail_e2e_test`), recréée elle aussi.
+
 ## Commandes
 
 | Commande                 | Rôle                                                                                            |
@@ -41,13 +56,13 @@ pnpm dev
 | `pnpm build`             | Build de production du front et de l'API                                                        |
 | `pnpm start`             | Lance l'API compilée ; avec `NODE_ENV=production`, elle sert aussi le front (une seule origine) |
 | `pnpm test`              | Tests unitaires (Vitest) ; tests d'intégration base si `TEST_DATABASE_URL` est défini           |
-| `pnpm test:e2e`          | Build puis test de fumée Playwright sur le build de production                                  |
+| `pnpm test:e2e`          | Build puis tests Playwright de bout en bout sur le build de production                          |
 | `pnpm lint`              | ESLint et vérification du formatage Prettier                                                    |
 | `pnpm format`            | Formate le code avec Prettier                                                                   |
 | `pnpm typecheck`         | Vérification des types TypeScript de tous les paquets                                           |
 | `pnpm db:migrate`        | Crée et applique les migrations Prisma (développement)                                          |
 | `pnpm db:migrate:deploy` | Applique les migrations existantes (CI, production)                                             |
-| `pnpm seed:demo`         | Charge des données fictives (vide en phase 0, interdit en production)                           |
+| `pnpm seed:demo`         | Charge des comptes et magasins fictifs (interdit en production)                                 |
 
 Pour `pnpm test:e2e`, installer une fois le navigateur : `pnpm exec playwright install chromium`.
 
@@ -69,7 +84,8 @@ Pour `pnpm test:e2e`, installer une fois le navigateur : `pnpm exec playwright i
 ## Configuration
 
 Toutes les variables sont décrites dans `.env.example`. Le serveur valide sa configuration au démarrage et
-refuse de démarrer, avec un message clair, si une variable obligatoire (`DATABASE_URL`, `APP_BASE_URL`) manque.
+refuse de démarrer, avec un message clair, si une variable obligatoire (`DATABASE_URL`, `APP_BASE_URL`,
+`AUTH_SECRET_KEY`) manque.
 En production, les secrets viennent de Key Vault, jamais du dépôt.
 
 ## Règles à retenir
@@ -81,4 +97,5 @@ En production, les secrets viennent de Key Vault, jamais du dépôt.
 
 ## Plan
 
-Voir `docs/07-plan-de-livraison.md`. Décisions techniques : `docs/adr/`.
+Voir `docs/07-plan-de-livraison.md`. Décisions techniques : `docs/adr/` (stack, authentification et
+autorisation).

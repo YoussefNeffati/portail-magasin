@@ -1,5 +1,5 @@
-// Schéma Prisma du portail. Les modèles métier arrivent à partir de la phase 1.
-// Toute évolution passe par une migration versionnée (pnpm db:migrate), jamais par une modification manuelle.
+// Schéma Prisma du portail. Toute évolution passe par une migration versionnée (pnpm db:migrate),
+// jamais par une modification manuelle de la base. Modèle fonctionnel : docs/02-modele-de-donnees.md.
 
 generator client {
   provider     = "prisma-client"
@@ -9,4 +9,261 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ─── Référentiels minimaux (complétés en phase 2) ───────────────────────────────────────────────
+
+enum Banner {
+  FRANPRIX
+  MONOP
+}
+
+/// Entité juridique (holding). Base du cloisonnement des données (docs/03, règle 9).
+model LegalEntity {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stores       Store[]
+  userAccesses UserEntityAccess[]
+}
+
+model Store {
+  id            String   @id @default(uuid()) @db.Uuid
+  gescode       String   @unique
+  name          String
+  banner        Banner
+  legalEntityId String   @db.Uuid
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  legalEntity  LegalEntity       @relation(fields: [legalEntityId], references: [id])
+  userAccesses UserStoreAccess[]
+
+  @@index([legalEntityId])
+}
+
+// ─── Identité et droits ─────────────────────────────────────────────────────────────────────────
+
+enum UserKind {
+  PERSON
+  STORE_ACCOUNT
+}
+
+enum Role {
+  STORE
+  HQ_HR
+  HQ_LEGAL
+  HQ_TECH
+  HQ_IT
+  HQ_FINANCE
+  HQ_CONSULT
+  MRDR
+  DIRECTION
+  ADMIN
+}
+
+/// Espace fonctionnel (« brique ») : RH, Juridique, Technique, Informatique, Flux financier.
+enum Space {
+  HR
+  LEGAL
+  TECHNICAL
+  IT
+  FINANCE
+}
+
+model User {
+  id   String   @id @default(uuid()) @db.Uuid
+  kind UserKind
+  /// Identifiant de connexion normalisé : e-mail en minuscules (personne) ou Gescode (compte magasin).
+  login     String  @unique
+  firstName String?
+  lastName  String?
+  role      Role
+  isActive  Boolean @default(true)
+
+  /// Argon2id. Nul tant qu'une personne n'a pas activé son compte.
+  passwordHash      String?
+  passwordChangedAt DateTime?
+  /// Renouvellement du code d'un compte magasin.
+  secretRotatedAt DateTime?
+
+  /// Secret TOTP chiffré (AES-256-GCM). Personnes uniquement.
+  mfaSecretEnc        String?
+  mfaPendingSecretEnc String?
+  mfaEnabledAt        DateTime?
+  /// Dernier pas TOTP accepté : empêche de rejouer un code.
+  mfaLastStep BigInt?
+
+  /// Échecs de connexion consécutifs (affichage, alerte des comptes magasin).
+  failedAttempts      Int       @default(0)
+  failureAlertSentAt  DateTime?
+  lastLoginAt         DateTime?
+  deactivatedAt       DateTime?
+  createdById         String?   @db.Uuid
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  sessions         Session[]
+  authTokens       AuthToken[]
+  mfaBackupCodes   MfaBackupCode[]
+  storeAccesses    UserStoreAccess[]
+  entityAccesses   UserEntityAccess[]
+  spaceAccesses    UserSpaceAccess[]
+  permissionGrants UserPermissionGrant[]
+
+  @@index([role])
+}
+
+enum SessionStage {
+  /// Mot de passe vérifié, code TOTP attendu.
+  MFA_REQUIRED
+  /// Mot de passe vérifié, enrôlement TOTP obligatoire avant tout accès.
+  MFA_ENROLLMENT_REQUIRED
+  ACTIVE
+}
+
+model Session {
+  id                 String       @id @default(uuid()) @db.Uuid
+  /// SHA-256 de l'identifiant opaque transmis dans le cookie (jamais stocké en clair).
+  tokenHash          String       @unique
+  userId             String       @db.Uuid
+  stage              SessionStage
+  csrfToken          String
+  idleTimeoutMinutes Int
+  createdAt          DateTime     @default(now())
+  lastSeenAt         DateTime     @default(now())
+  expiresAt          DateTime
+  revokedAt          DateTime?
+  ip                 String
+  userAgent          String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum AuthTokenPurpose {
+  ACTIVATION
+  PASSWORD_RESET
+}
+
+/// Jetons d'activation et de réinitialisation : à usage unique, hachés, à expiration courte.
+model AuthToken {
+  id        String           @id @default(uuid()) @db.Uuid
+  tokenHash String           @unique
+  userId    String           @db.Uuid
+  purpose   AuthTokenPurpose
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+}
+
+model MfaBackupCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model UserStoreAccess {
+  userId  String @db.Uuid
+  storeId String @db.Uuid
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store Store @relation(fields: [storeId], references: [id])
+
+  @@id([userId, storeId])
+  @@index([storeId])
+}
+
+model UserEntityAccess {
+  userId        String @db.Uuid
+  legalEntityId String @db.Uuid
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  legalEntity LegalEntity @relation(fields: [legalEntityId], references: [id])
+
+  @@id([userId, legalEntityId])
+}
+
+model UserSpaceAccess {
+  userId String @db.Uuid
+  space  Space
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, space])
+}
+
+/// Droits par profil. Valeurs par défaut fournies par migration ; modifiables par l'administrateur.
+model PermissionGrant {
+  role       Role
+  permission String
+  updatedAt  DateTime @updatedAt
+
+  @@id([role, permission])
+}
+
+/// Droit accordé à une personne en particulier (ex. users.manage.limited pour le compte DRH).
+model UserPermissionGrant {
+  userId     String   @db.Uuid
+  permission String
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permission])
+}
+
+/// Compteurs anti-force brute par adresse IP et par identifiant (clé hachée).
+model LoginThrottle {
+  key           String    @id
+  failures      Int       @default(0)
+  lastFailureAt DateTime?
+  blockedUntil  DateTime?
+  updatedAt     DateTime  @updatedAt
+}
+
+// ─── Journal d'audit (non modifiable : voir le déclencheur dans la migration) ───────────────────
+
+enum AuditOutcome {
+  SUCCESS
+  DENIED
+  FAILURE
+}
+
+model AuditLog {
+  id           BigInt       @id @default(autoincrement())
+  occurredAt   DateTime     @default(now())
+  actorUserId  String?      @db.Uuid
+  /// Identifiant de l'auteur au moment des faits (le compte peut changer ensuite).
+  actorLabel   String?
+  action       String
+  resourceType String?
+  resourceId   String?
+  outcome      AuditOutcome
+  ip           String?
+  userAgent    String?
+  correlationId String?
+  before       Json?
+  after        Json?
+  metadata     Json?
+
+  @@index([occurredAt])
+  @@index([actorUserId, occurredAt])
+  @@index([action, occurredAt])
+  @@index([resourceType, resourceId])
 }

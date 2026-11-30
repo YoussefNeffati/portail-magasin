@@ -1,0 +1,13 @@
+import { fileURLToPath } from 'node:url';
+
+/** Environnement des tests de bout en bout : base dédiée (recréée) et comptes fictifs du seed. */
+export const E2E_PORT = 4173;
+export const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
+export const E2E_DATABASE_URL =
+  process.env.E2E_DATABASE_URL ??
+  'postgresql://portail:portail_dev@localhost:5432/portail_e2e_test';
+/** Mot de passe fictif des comptes de démonstration créés pour l'e2e. */
+export const E2E_PASSWORD = 'phrase de passe e2e fictive';
+export const E2E_MAIL_DIR = fileURLToPath(new URL('../../test-results/e2e-mails', import.meta.url));
+/** Clé factice, propre aux tests de bout en bout. */
+export const E2E_SECRET_KEY = Buffer.alloc(32, 5).toString('base64');

@@ -34,7 +34,8 @@ const app = await buildApp({
   config,
   logger,
   database: prismaDatabaseHealth(prisma),
-  adapters: createAdapters(config, logger),
+  prisma,
+  adapters: createAdapters(config, logger, prisma),
   webDistPath: resolveWebDistPath(config),
 });
 

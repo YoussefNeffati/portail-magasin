@@ -1,0 +1,31 @@
+import { z } from 'zod';
+
+/**
+ * Clés de permission (docs/03). Un droit par action, pas par écran. Les modules suivants
+ * ajoutent leurs clés ici, avec leurs valeurs par défaut (migration de données).
+ */
+export const PERMISSIONS = {
+  'di.create': 'Créer une demande d’intervention',
+  'di.own': 'Suivre les demandes de son magasin',
+  'di.view': 'Voir les demandes de son service',
+  'di.qualify': 'Qualifier une demande (accepter, refuser, demander des précisions)',
+  'di.edit': 'Compléter le dossier d’une demande',
+  'di.reassign': 'Changer le service d’une demande',
+  'pay.1': 'Validation du paiement, étape 1',
+  'pay.2': 'Validation du paiement, étape 2',
+  track: 'Suivi des interventions (stade uniquement)',
+  'di.comment': 'Commenter une demande',
+  stats: 'Analyses et statistiques',
+  'inv.view': 'Voir l’inventaire du matériel',
+  'inv.edit': 'Modifier l’inventaire du matériel',
+  'presta.edit': 'Gérer les prestataires',
+  'org.edit': 'Modifier l’organigramme',
+  admin: 'Administration du portail',
+  'users.manage': 'Gérer les comptes et les droits',
+  'users.manage.limited':
+    'Gestion limitée des comptes (créer, désactiver, renouveler un code magasin, débloquer)',
+} as const;
+
+export type Permission = keyof typeof PERMISSIONS;
+export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as Permission[];
+export const permissionSchema = z.enum(PERMISSION_KEYS as [Permission, ...Permission[]]);

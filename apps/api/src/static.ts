@@ -15,18 +15,25 @@ export async function registerWebApp(app: FastifyInstance, webDistPath: string):
     throw new Error(`Front compilé introuvable : ${webDistPath}/index.html (lancer pnpm build).`);
   }
 
-  await app.register(fastifyStatic, {
-    root: webDistPath,
-    index: 'index.html',
-    wildcard: true,
-    cacheControl: false,
-    setHeaders(res, filePath) {
-      const immutable = filePath.startsWith(join(webDistPath, 'assets') + sep);
-      void res.header(
-        'cache-control',
-        immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
-      );
-    },
+  // @fastify/static n'accepte pas de configuration de route : ses routes sont déclarées publiques
+  // ici, dans un contexte encapsulé, avant la vérification du démarrage (policy/access.ts).
+  await app.register(async (scope) => {
+    scope.addHook('onRoute', (routeOptions) => {
+      routeOptions.config = { ...routeOptions.config, access: { public: true } };
+    });
+    await scope.register(fastifyStatic, {
+      root: webDistPath,
+      index: 'index.html',
+      wildcard: true,
+      cacheControl: false,
+      setHeaders(res, filePath) {
+        const immutable = filePath.startsWith(join(webDistPath, 'assets') + sep);
+        void res.header(
+          'cache-control',
+          immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+        );
+      },
+    });
   });
 }
 

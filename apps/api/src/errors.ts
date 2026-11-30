@@ -3,6 +3,8 @@ import { DEFAULT_ERROR_MESSAGES, type ErrorCode, type FieldIssue } from '@portai
 const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   VALIDATION_ERROR: 400,
   UNAUTHENTICATED: 401,
+  MFA_REQUIRED: 403,
+  CSRF_INVALID: 403,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,

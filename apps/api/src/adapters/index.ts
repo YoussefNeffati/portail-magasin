@@ -1,8 +1,10 @@
 import type { AppConfig } from '../config/env.js';
 import type { AuthProvider } from './auth/auth-provider.js';
-import { UnavailableAuthProvider } from './auth/unavailable-auth-provider.js';
+import { LocalAuthProvider } from './auth/local-auth-provider.js';
 import type { AdapterLogger } from './logger.js';
+import type { PrismaClient } from '../generated/prisma/client.js';
 import { ConsoleMailProvider } from './mail/console-mail-provider.js';
+import { FileMailProvider } from './mail/file-mail-provider.js';
 import type { MailProvider } from './mail/mail-provider.js';
 import { DiskFileStorage } from './storage/disk-file-storage.js';
 import type { FileStorage } from './storage/file-storage.js';
@@ -26,7 +28,11 @@ export class AdapterNotAvailableError extends Error {
 }
 
 /** Seul endroit qui choisit les implémentations. Aucun appel Azure en dehors de `adapters/`. */
-export function createAdapters(config: AppConfig, logger: AdapterLogger): Adapters {
+export function createAdapters(
+  config: AppConfig,
+  logger: AdapterLogger,
+  prisma: PrismaClient,
+): Adapters {
   if (config.MAIL_PROVIDER === 'graph') throw new AdapterNotAvailableError('MAIL_PROVIDER=graph');
   if (config.FILE_STORAGE === 'blob') throw new AdapterNotAvailableError('FILE_STORAGE=blob');
 
@@ -38,8 +44,11 @@ export function createAdapters(config: AppConfig, logger: AdapterLogger): Adapte
   }
 
   return {
-    mail: new ConsoleMailProvider(logger),
+    mail:
+      config.MAIL_PROVIDER === 'file'
+        ? new FileMailProvider(config.MAIL_FILE_PATH)
+        : new ConsoleMailProvider(logger),
     storage: new DiskFileStorage(config.FILE_STORAGE_PATH),
-    auth: new UnavailableAuthProvider(),
+    auth: new LocalAuthProvider(prisma),
   };
 }

@@ -26,9 +26,16 @@ Toute table métier a `id`, `createdAt`, `updatedAt`. Les suppressions sont **lo
 - **UserEntityAccess** : entités juridiques accessibles à l'utilisateur (cloisonnement ; voir `03`).
 - **UserScope** : pour MR/DR, périmètre (liste de magasins ou de MR). Calculé depuis l'organigramme si possible.
 - **UserSpaceAccess** : espaces visibles pour un profil siège (RH, Juridique, Technique, Informatique, Finance).
-- **PermissionGrant** : surcharges de droits par profil, éditables par l'administrateur (voir `03`).
-- **Session** : identifiant opaque, utilisateur, expiration, empreinte du navigateur, dernière activité.
-- **PasswordResetToken** : jeton à usage unique, haché, durée courte.
+- **PermissionGrant** : droits par profil (valeurs par défaut chargées par migration), éditables par
+  l'administrateur (voir `03`).
+- **UserPermissionGrant** : droit accordé à une personne en particulier ; seul cas prévu : la gestion limitée des
+  comptes du compte DRH (question A9).
+- **Session** : empreinte de l'identifiant opaque, utilisateur, stade (attente de double authentification ou
+  active), jeton CSRF, expiration, dernière activité, adresse IP et navigateur.
+- **AuthToken** (`PasswordResetToken` dans la première esquisse) : jeton d'activation ou de réinitialisation, à
+  usage unique, haché, durée courte.
+- **MfaBackupCode** : codes de secours de la double authentification, à usage unique, en empreinte poivrée.
+- **LoginThrottle** : compteurs anti-force brute par adresse IP et par identifiant (clés hachées).
 - **AuditLog** : qui, quand, action, ressource, avant/après (champs sensibles masqués), adresse IP, résultat.
 
 ## Demandes d'intervention

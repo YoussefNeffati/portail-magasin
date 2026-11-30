@@ -1,0 +1,58 @@
+import { useState, type SubmitEvent } from 'react';
+import { Link } from 'react-router';
+import { api, errorMessage } from '../../api/client';
+import { Alert } from '../../components/Alert';
+import { Field } from '../../components/Field';
+
+/** Demande de réinitialisation : même réponse que le compte existe ou non. */
+export function ForgotPasswordPage() {
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(undefined);
+    try {
+      const result = await api<{ message: string }>('/auth/password-reset/request', {
+        method: 'POST',
+        body: { email },
+      });
+      setMessage(result.message);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  }
+
+  return (
+    <section aria-labelledby="titre-oubli" className="page page-narrow">
+      <h1 id="titre-oubli">Mot de passe oublié</h1>
+      <div className="card form">
+        {message ? (
+          <Alert tone="success">{message}</Alert>
+        ) : (
+          <form className="form" onSubmit={(event) => void handleSubmit(event)} noValidate>
+            {error && <Alert tone="error">{error}</Alert>}
+            <Field
+              label="Adresse e-mail professionnelle"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+              }}
+              hint="Les comptes magasin n’ont pas de mot de passe : le code est renouvelé par l’administrateur ou la DRH."
+            />
+            <button type="submit" className="button-primary">
+              Recevoir un lien
+            </button>
+          </form>
+        )}
+        <p className="form-links">
+          <Link to="/connexion">Retour à la connexion</Link>
+        </p>
+      </div>
+    </section>
+  );
+}

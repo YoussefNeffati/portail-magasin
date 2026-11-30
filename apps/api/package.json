@@ -18,6 +18,7 @@
   "devDependencies": {
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "esbuild": "^0.28.2",
     "pino-pretty": "^13.2.0",
     "prisma": "7.10.1",
@@ -25,15 +26,18 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
     "@fastify/helmet": "^13.2.0",
     "@fastify/static": "^11.0.0",
     "@portail/shared": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "argon2": "^0.45.2",
     "fastify": "^5.12.8",
     "fastify-type-provider-zod": "^7.0.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
+    "qrcode": "^1.5.4",
     "zod": "^4.6.7"
   }
 }
