@@ -34,6 +34,10 @@ export const PERMISSIONS = {
   'hr.inspection.declare': 'Déclarer une visite de l’inspection du travail',
   'hr.inspection.view': 'Consulter les visites de l’inspection du travail',
   'hr.inspection.process': 'Assurer le suivi RH des visites de l’inspection du travail',
+  'legal.declare': 'Déclarer un contrôle, une TIAC ou un sinistre ; suivre ses déclarations',
+  'legal.view': 'Consulter les dossiers juridiques de son périmètre',
+  'legal.edit': 'Traiter les dossiers juridiques (statuts, montants, franchises)',
+  'legal.analytics': 'Analyses juridiques',
   admin: 'Administration du portail',
   'users.manage': 'Gérer les comptes et les droits',
   'users.manage.limited':

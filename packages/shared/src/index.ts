@@ -14,3 +14,4 @@ export * from './interventions.js';
 export * from './money.js';
 export * from './finance.js';
 export * from './hr.js';
+export * from './legal.js';
