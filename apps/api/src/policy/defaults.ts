@@ -32,6 +32,16 @@ const MATRIX: Readonly<Record<Permission, readonly Role[]>> = {
   'finance.audit.view': ['STORE', 'MRDR', 'HQ_FINANCE', 'DIRECTION', 'ADMIN'],
   'finance.audit.create': ['MRDR', 'HQ_FINANCE', 'ADMIN'],
   'finance.audit.model.edit': ['HQ_FINANCE', 'ADMIN'],
+  // RH (phase 5, docs/03 et prompt 05) : le magasin dépose et voit le statut ; le détail est
+  // réservé au MR/DR et à la RH (A8) ; le traitement à la RH ; les statistiques à la RH, à la
+  // direction et à l'administrateur.
+  'hr.sanction.create': ['STORE', 'MRDR'],
+  'hr.sanction.view': ['MRDR', 'HQ_HR', 'ADMIN'],
+  'hr.sanction.process': ['HQ_HR', 'ADMIN'],
+  'hr.sanction.stats': ['HQ_HR', 'DIRECTION', 'ADMIN'],
+  'hr.inspection.declare': ['STORE', 'MRDR'],
+  'hr.inspection.view': ['MRDR', 'HQ_HR', 'ADMIN'],
+  'hr.inspection.process': ['HQ_HR', 'ADMIN'],
   admin: ['ADMIN'],
   'users.manage': ['ADMIN'],
   // Accordé personnellement au compte DRH (UserPermissionGrant), jamais à un profil entier.

@@ -11,6 +11,7 @@ import {
   type AuditSection,
   type Role,
   type SafeFundMovementType,
+  type SanctionStatus,
 } from '@portail/shared';
 import { randomCode } from '../src/auth/crypto.js';
 import { hashSecret, passwordPolicyIssues } from '../src/auth/passwords.js';
@@ -804,6 +805,144 @@ if (
     }
     out(`  audits de magasin : ${String(profiles.length)} (tous niveaux, un brouillon)`);
   }
+}
+
+// ─── RH : demandes de sanction et visites d'inspection, toutes marquées « DÉMO » ──────────────
+for (const entity of [entityA, entityB]) {
+  const key = `hr.recipients@${entity.id}`;
+  await prisma.setting.upsert({
+    where: { key },
+    create: { key, value: [`rh.${entity.code.toLowerCase()}@example.test`] },
+    update: {},
+  });
+}
+if (
+  (await prisma.disciplinaryRequest.count({
+    where: { storeId: { in: stores.map((store) => store.id) } },
+  })) === 0
+) {
+  const drh = await prisma.user.findUniqueOrThrow({ where: { login: 'drh@example.test' } });
+  const steps = [
+    ['NEW'],
+    ['NEW', 'HR_ANALYSIS'],
+    ['NEW', 'HR_ANALYSIS', 'INFO_REQUESTED'],
+    ['NEW', 'HR_ANALYSIS', 'CONVOCATION_SENT'],
+    ['NEW', 'HR_ANALYSIS', 'CONVOCATION_SENT', 'INTERVIEW_DONE'],
+    ['NEW', 'HR_ANALYSIS', 'CONVOCATION_SENT', 'INTERVIEW_DONE', 'SANCTION_NOTIFIED'],
+    ['NEW', 'HR_ANALYSIS', 'SANCTION_NOTIFIED'],
+    ['NEW', 'HR_ANALYSIS', 'CLOSED_NO_ACTION'],
+  ] as const;
+  const codes = ['ABSENCE', 'BEHAVIOUR', 'CASH_DISCREPANCY', 'HYGIENE', 'SHELF', 'THEFT'] as const;
+  for (let index = 0; index < 12; index += 1) {
+    const store = stores[index % stores.length];
+    const path: readonly SanctionStatus[] | undefined = steps[index % steps.length];
+    if (!store || !path) continue;
+    const status = path[path.length - 1] ?? 'NEW';
+    const created = new Date(Date.now() - (index * 9 + 2) * 86_400_000);
+    const day = (offset: number) =>
+      new Date(
+        `${new Date(created.getTime() + offset * 86_400_000).toISOString().slice(0, 10)}T00:00:00Z`,
+      );
+    const code = codes[index % codes.length] ?? 'ABSENCE';
+    const closed = status === 'SANCTION_NOTIFIED' || status === 'CLOSED_NO_ACTION';
+    await prisma.$transaction(async (tx) => {
+      const number = await nextNumber(tx, 'DS', created.getUTCFullYear());
+      const request = await tx.disciplinaryRequest.create({
+        data: {
+          number,
+          storeId: store.id,
+          createdById: adminUser.id,
+          declarantName: 'Prénom DÉMO',
+          declarantRole: 'Directeur (DÉMO)',
+          viaSharedAccount: true,
+          employeeFirstName: 'DÉMO',
+          employeeLastName: `Salarié fictif ${String(index + 1)}`,
+          employeeJobTitle: 'Employé (DÉMO)',
+          misconductCodes: [code],
+          factsDate: day(-3),
+          findingDate: day(-2),
+          amountCents: code === 'CASH_DISCREPANCY' || code === 'THEFT' ? 2_500 + index * 100 : null,
+          description: `[DÉMO] Faits fictifs n° ${String(index + 1)} pour la démonstration.`,
+          seriousMisconduct: index % 5 === 0,
+          status,
+          ...(path.includes('CONVOCATION_SENT') ? { convocationDate: day(3) } : {}),
+          ...(path.includes('INTERVIEW_DONE')
+            ? {
+                interviewDate: day(8),
+                interviewSummary: '[DÉMO] Compte rendu fictif.',
+                proposedSanction: 'Avertissement (DÉMO)',
+              }
+            : {}),
+          ...(status === 'SANCTION_NOTIFIED'
+            ? { decision: index % 2 ? 'WARNING' : 'REMINDER', notifiedAt: day(12) }
+            : {}),
+          ...(status === 'CLOSED_NO_ACTION' ? { closureReason: '[DÉMO] Motif fictif.' } : {}),
+          ...(closed ? { closedAt: day(12) } : {}),
+          createdAt: created,
+        },
+      });
+      await tx.disciplinaryEvent.createMany({
+        data: path.map((step, position) => ({
+          requestId: request.id,
+          type:
+            position === 0 ? 'CREATED' : step === 'INFO_REQUESTED' ? 'INFO_REQUESTED' : 'STATUS',
+          status: step,
+          authorId: position === 0 ? null : drh.id,
+          authorLabel: position === 0 ? `Magasin ${store.gescode}` : 'DRH DÉMO',
+          text: step === 'INFO_REQUESTED' ? '[DÉMO] Merci de joindre le planning fictif.' : null,
+          visibleToStore: true,
+          createdAt: new Date(created.getTime() + position * 86_400_000),
+        })),
+      });
+      if (path.length > 1)
+        await tx.disciplinaryEvent.create({
+          data: {
+            requestId: request.id,
+            type: 'HR_NOTE',
+            authorId: drh.id,
+            authorLabel: 'DRH DÉMO',
+            text: '[DÉMO] Note interne RH fictive.',
+            visibleToStore: false,
+            createdAt: new Date(created.getTime() + 86_400_000),
+          },
+        });
+    });
+  }
+  for (let index = 0; index < 3; index += 1) {
+    const store = stores[index];
+    if (!store) continue;
+    const visitDate = new Date(Date.now() - (index * 20 + 4) * 86_400_000);
+    await prisma.$transaction(async (tx) => {
+      const number = await nextNumber(tx, 'IT', visitDate.getUTCFullYear(), 4);
+      const visit = await tx.laborInspectionVisit.create({
+        data: {
+          number,
+          storeId: store.id,
+          visitDate: new Date(`${visitDate.toISOString().slice(0, 10)}T00:00:00Z`),
+          visitTime: '10:00',
+          inspectorName: 'Inspecteur DÉMO',
+          comment: '[DÉMO] Contrôle fictif des affichages obligatoires.',
+          createdById: adminUser.id,
+          declarantName: 'Prénom DÉMO',
+          declarantRole: 'Directeur (DÉMO)',
+          viaSharedAccount: true,
+          status: index === 0 ? 'DECLARED' : index === 1 ? 'IN_FOLLOW_UP' : 'CLOSED',
+          ...(index === 2 ? { closedAt: visitDate } : {}),
+        },
+      });
+      if (index > 0)
+        await tx.inspectionFollowUp.create({
+          data: {
+            visitId: visit.id,
+            status: index === 1 ? 'IN_FOLLOW_UP' : 'CLOSED',
+            text: '[DÉMO] Suite fictive donnée par la RH.',
+            authorId: drh.id,
+            author: 'DRH DÉMO',
+          },
+        });
+    });
+  }
+  out('  RH : 12 demandes de sanction et 3 visites d’inspection (DÉMO, fictives)');
 }
 
 out();

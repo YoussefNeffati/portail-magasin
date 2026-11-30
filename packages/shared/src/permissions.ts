@@ -27,6 +27,13 @@ export const PERMISSIONS = {
   'finance.audit.view': 'Consulter les audits de magasin',
   'finance.audit.create': 'Réaliser un audit de magasin',
   'finance.audit.model.edit': 'Modifier le modèle d’audit',
+  'hr.sanction.create': 'Déposer une demande de sanction',
+  'hr.sanction.view': 'Consulter le détail des demandes de sanction de son périmètre',
+  'hr.sanction.process': 'Traiter les demandes de sanction (RH)',
+  'hr.sanction.stats': 'Statistiques des demandes de sanction',
+  'hr.inspection.declare': 'Déclarer une visite de l’inspection du travail',
+  'hr.inspection.view': 'Consulter les visites de l’inspection du travail',
+  'hr.inspection.process': 'Assurer le suivi RH des visites de l’inspection du travail',
   admin: 'Administration du portail',
   'users.manage': 'Gérer les comptes et les droits',
   'users.manage.limited':

@@ -33,6 +33,15 @@ export function AppLayout() {
                 'finance.safefund.view',
                 'finance.audit.view',
               ) && <NavLink to="/finance">Flux financier</NavLink>}
+              {hasPermission(
+                'hr.sanction.create',
+                'hr.sanction.view',
+                'hr.sanction.process',
+                'hr.sanction.stats',
+                'hr.inspection.declare',
+                'hr.inspection.view',
+                'hr.inspection.process',
+              ) && <NavLink to="/rh">RH</NavLink>}
               <NavLink to="/referentiels">Référentiels</NavLink>
               {hasPermission('users.manage', 'users.manage.limited') && (
                 <NavLink to="/admin/utilisateurs">Comptes</NavLink>
@@ -44,6 +53,8 @@ export function AppLayout() {
               {hasPermission('admin') && (
                 <NavLink to="/admin/parametres/finance">Paramètres finance</NavLink>
               )}
+              {hasPermission('admin') && <NavLink to="/admin/parametres/rh">Paramètres RH</NavLink>}
+              {hasPermission('admin') && <NavLink to="/admin/rh/droits">Droits RH</NavLink>}
               <NavLink to="/profil">Mon compte</NavLink>
             </>
           ) : (

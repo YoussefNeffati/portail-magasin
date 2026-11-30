@@ -73,6 +73,16 @@ première connexion. Formats d'import : `docs/formats-import.md`.
 - Exports Excel avec **graphiques natifs** (ajoutés au classeur par `apps/api/src/documents/xlsx-charts.ts`) et PDF.
 - Hypothèses appliquées : `docs/06-questions-ouvertes.md`, section D (et F2).
 
+## RH
+
+- **Aucune donnée réelle** tant que l'avis du DPO (E1), les règles d'alerte (E2) et la vérification CSE (E5) ne
+  sont pas obtenus : le module est codé, sans verrou technique, et testé avec des données fictives « DÉMO ».
+- Écrans : `/rh/sanctions/nouvelle` (dépôt guidé), `/rh/sanctions` (suivi RH, MR/DR), `/rh/sanctions/statuts`
+  (compte magasin : statut seulement), `/rh/inspections`, `/rh/statistiques`, `/admin/parametres/rh`,
+  `/admin/rh/droits` (export et anonymisation d'un salarié).
+- Chaque lecture d'un dossier est tracée ; les mails ne contiennent ni le nom du salarié ni les faits.
+- Hypothèses appliquées : `docs/06-questions-ouvertes.md`, section E et A8.
+
 ## Commandes
 
 | Commande                 | Rôle                                                                                            |

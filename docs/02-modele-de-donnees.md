@@ -80,11 +80,18 @@ Toute table métier a `id`, `createdAt`, `updatedAt`. Les suppressions sont **lo
 
 ## RH
 
-- **DisciplinaryRequest** : numéro, magasin, demandeur, salarié concerné (**minimiser**, voir `05`), manquements
-  (codes), dates des faits et du constat, montants éventuels, pièces demandées/jointes, statut, décision, sanction,
-  convocation, entretien (date, accompagnant, échanges, sanction proposée), notification, clôture.
-- **DisciplinaryEvent** : chronologie, visible magasin ou interne RH.
-- **LaborInspectionVisit** : magasin, date, heure, inspecteur, commentaire, suite, statut de suivi.
+- **DisciplinaryRequest** : numéro `DS-AA-00001`, magasin, déposant et colonnes de déclarant, salarié concerné
+  (**prénom, nom, fonction, matricule facultatif** : rien d'autre, voir `05`), manquements (codes), dates des faits
+  et du constat, montant éventuel (centimes), description, faute grave, statut, convocation, entretien (date,
+  accompagnant, compte rendu, sanction proposée), décision et date de notification, motif de classement, date de
+  clôture, écart de caisse d'origine, date d'anonymisation.
+- **DisciplinaryEvent** : chronologie ; visible du magasin ou interne RH, servies par deux routes distinctes.
+- **DisciplinaryAttachment** : pièces (type vérifié, 10 Mo), supprimées à l'anonymisation.
+- **DisciplinaryAlert** : alerte de délai envoyée (une par dossier et par règle de configuration).
+- **LaborInspectionVisit** : numéro `IT-AA-0001`, magasin, date, heure, inspecteur, commentaire, déclarant, statut
+  (déclarée, en suivi RH, close). **InspectionFollowUp** : suites données par la RH.
+- Paramètres : manquements (`hr.misconducts`), règles d'alerte (`hr.alertRules`), heure de vérification, durées
+  de conservation (vides par défaut), destinataires des mails, boîtes du service RH par entité.
 
 ## Juridique
 

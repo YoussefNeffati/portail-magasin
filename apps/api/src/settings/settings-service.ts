@@ -1,10 +1,15 @@
 import {
+  alertRuleSchema,
   auditSettingsSchema,
+  misconductSchema,
+  type AlertRule,
+  type Misconduct,
   interventionSettingsSchema,
   type AuditSettings,
   type InterventionService,
   type InterventionSettings,
 } from '@portail/shared';
+import { z } from 'zod';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -34,6 +39,18 @@ const AUDIT_DEFAULTS: AuditSettings = {
   thresholds: { satisfactoryMinBp: 9_000, toImproveMinBp: 7_000 },
   storeSeesActionPlans: false,
 };
+
+export function hrRecipientsKey(legalEntityId: string): string {
+  return `hr.recipients@${legalEntityId}`;
+}
+
+export interface HrNotifySettings {
+  hrService: boolean;
+  hrOfficer: boolean;
+  store: boolean;
+  regionalManager: boolean;
+  regionalDirector: boolean;
+}
 
 export function financeMailboxKey(legalEntityId: string): string {
   return `mail.mailbox.finance@${legalEntityId}`;
@@ -120,7 +137,12 @@ export class SettingsService {
     return (await db.setting.findUnique({ where: { key } }))?.value ?? null;
   }
 
-  async setJson(key: string, value: unknown, userId: string, db: Db = this.prisma): Promise<void> {
+  async setJson(
+    key: string,
+    value: unknown,
+    userId: string | null,
+    db: Db = this.prisma,
+  ): Promise<void> {
     const json = value as Prisma.InputJsonValue;
     await db.setting.upsert({
       where: { key },
@@ -153,5 +175,49 @@ export class SettingsService {
     ]);
     const parsed = auditSettingsSchema.safeParse({ thresholds, storeSeesActionPlans });
     return parsed.success ? parsed.data : AUDIT_DEFAULTS;
+  }
+
+  /** Manquements (liste codée éditable, docs/04). */
+  async misconducts(db: Db = this.prisma): Promise<Misconduct[]> {
+    const parsed = z.array(misconductSchema).safeParse(await this.getJson('hr.misconducts', db));
+    return parsed.success ? parsed.data : [];
+  }
+
+  /** Règles d'alerte de délai (E2) : lues en configuration, aucune n'est écrite dans le code. */
+  async alertRules(db: Db = this.prisma): Promise<AlertRule[]> {
+    const parsed = z.array(alertRuleSchema).safeParse(await this.getJson('hr.alertRules', db));
+    return parsed.success ? parsed.data : [];
+  }
+
+  async hrNumber(
+    key: string,
+    fallback: number | null,
+    db: Db = this.prisma,
+  ): Promise<number | null> {
+    const value = await this.getJson(key, db);
+    return typeof value === 'number' && Number.isInteger(value) ? value : fallback;
+  }
+
+  async hrNotify(db: Db = this.prisma): Promise<HrNotifySettings> {
+    const value = await this.getJson('hr.notify', db);
+    const all = {
+      hrService: true,
+      hrOfficer: true,
+      store: true,
+      regionalManager: true,
+      regionalDirector: true,
+    };
+    if (!value || typeof value !== 'object') return all;
+    const record = value as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(all).map((key) => [key, record[key] !== false]),
+    ) as unknown as HrNotifySettings;
+  }
+
+  async hrRecipients(legalEntityId: string, db: Db = this.prisma): Promise<string[]> {
+    const value = await this.getJson(hrRecipientsKey(legalEntityId), db);
+    return Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === 'string' && item !== '')
+      : [];
   }
 }
