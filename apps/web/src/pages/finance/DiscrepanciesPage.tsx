@@ -7,15 +7,12 @@ import {
   discrepancySchema,
   discrepancyStatsSchema,
   formatEuros,
-  sanctionPrefillSchema,
   type Banner,
   type DiscrepancyReason,
   type DiscrepancyStatRow,
-  type SanctionPrefill,
 } from '@portail/shared';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { api, errorMessage } from '../../api/client';
 import { useApi } from '../../api/useApi';
 import { useAuth } from '../../auth/auth-context';
 import { Alert } from '../../components/Alert';
@@ -287,20 +284,11 @@ export function DiscrepanciesPage() {
 export function DiscrepancyDetailPage() {
   const { id = '' } = useParams();
   const { data, error } = useApi(`/cash-discrepancies/${id}`, discrepancySchema);
-  const [prefill, setPrefill] = useState<SanctionPrefill>();
-  const [prefillError, setPrefillError] = useState<string>();
+  const { hasPermission } = useAuth();
 
   if (error) return <Alert tone="error">{error}</Alert>;
   if (!data) return <p className="muted">Chargement…</p>;
 
-  const loadPrefill = () => {
-    setPrefillError(undefined);
-    api(`/cash-discrepancies/${id}/sanction-prefill`, { schema: sanctionPrefillSchema })
-      .then(setPrefill)
-      .catch((caught: unknown) => {
-        setPrefillError(errorMessage(caught));
-      });
-  };
   const rows: [string, string][] = [
     ['Magasin', `${data.store.gescode} – ${data.store.name}`],
     ['Date', formatDay(data.date)],
@@ -368,19 +356,22 @@ export function DiscrepancyDetailPage() {
       </div>
       <div className="card">
         <h2>Suite RH</h2>
-        <p className="muted">
-          Pré-remplit une demande de sanction à partir de cet écart. Le formulaire RH arrive avec le
-          module RH.
-        </p>
-        <button type="button" className="button-secondary" onClick={loadPrefill}>
-          Créer une demande de sanction
-        </button>
-        {prefillError && <Alert tone="error">{prefillError}</Alert>}
-        {prefill && (
-          <Alert tone="info">
-            Demande pré-remplie : faits du {formatDay(prefill.factsDate)} – {prefill.summary} Elle
-            pourra être complétée et envoyée depuis le module RH.
-          </Alert>
+        {hasPermission('hr.sanction.create') ? (
+          <>
+            <p className="muted">
+              Ouvre une demande de sanction pré-remplie à partir de cet écart.
+            </p>
+            <Link
+              className="button-secondary button-link"
+              to={`/rh/sanctions/nouvelle?ecart=${id}`}
+            >
+              Créer une demande de sanction
+            </Link>
+          </>
+        ) : (
+          <p className="muted">
+            Une demande de sanction se dépose par le magasin ou le MR / DR, depuis cet écart.
+          </p>
         )}
       </div>
     </section>

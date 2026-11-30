@@ -3,6 +3,7 @@ import { RequireAuth, RequirePermission } from './auth/guards';
 import { AppLayout } from './layout/AppLayout';
 import { AuditPage } from './pages/admin/AuditPage';
 import { FinanceSettingsPage } from './pages/admin/FinanceSettingsPage';
+import { HrSettingsPage, PersonRightsPage } from './pages/admin/HrSettingsPage';
 import { InterventionSettingsPage } from './pages/admin/InterventionSettingsPage';
 import { UserCreatePage } from './pages/admin/UserCreatePage';
 import { UserDetailPage } from './pages/admin/UserDetailPage';
@@ -25,6 +26,15 @@ import { DiscrepancyCreatePage } from './pages/finance/DiscrepancyCreatePage';
 import { FinanceHome } from './pages/finance/FinanceHome';
 import { SafeFundDetailPage, SafeFundsPage } from './pages/finance/SafeFundsPage';
 import { HomePage } from './pages/HomePage';
+import { HrHome } from './pages/hr/HrHome';
+import {
+  HrStatsPage,
+  InspectionCreatePage,
+  InspectionDetailPage,
+  InspectionsPage,
+} from './pages/hr/InspectionsPage';
+import { SanctionCreatePage } from './pages/hr/SanctionCreatePage';
+import { SanctionPage, SanctionsPage, SanctionStatusesPage } from './pages/hr/SanctionsPage';
 import { InterventionCreatePage } from './pages/interventions/InterventionCreatePage';
 import { InterventionDetailPage } from './pages/interventions/InterventionDetailPage';
 import { InterventionsPage } from './pages/interventions/InterventionsPage';
@@ -390,6 +400,128 @@ export function AppRoutes() {
             <RequireAuth>
               <RequirePermission permissions={['admin']}>
                 <FinanceSettingsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="rh"
+          element={
+            <RequireAuth>
+              <RequirePermission
+                permissions={[
+                  'hr.sanction.create',
+                  'hr.sanction.view',
+                  'hr.sanction.process',
+                  'hr.sanction.stats',
+                  'hr.inspection.declare',
+                  'hr.inspection.view',
+                  'hr.inspection.process',
+                ]}
+              >
+                <HrHome />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="rh/sanctions"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['hr.sanction.view', 'hr.sanction.process']}>
+                <SanctionsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="rh/sanctions/statuts"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['hr.sanction.create']}>
+                <SanctionStatusesPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="rh/sanctions/nouvelle"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['hr.sanction.create']}>
+                <SanctionCreatePage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="rh/sanctions/:id"
+          element={
+            <RequireAuth>
+              <RequirePermission
+                permissions={['hr.sanction.create', 'hr.sanction.view', 'hr.sanction.process']}
+              >
+                <SanctionPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="rh/inspections"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['hr.inspection.view', 'hr.inspection.process']}>
+                <InspectionsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="rh/inspections/nouvelle"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['hr.inspection.declare']}>
+                <InspectionCreatePage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="rh/inspections/:id"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['hr.inspection.view', 'hr.inspection.process']}>
+                <InspectionDetailPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="rh/statistiques"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['hr.sanction.stats']}>
+                <HrStatsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="admin/parametres/rh"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['admin']}>
+                <HrSettingsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="admin/rh/droits"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['admin']}>
+                <PersonRightsPage />
               </RequirePermission>
             </RequireAuth>
           }
