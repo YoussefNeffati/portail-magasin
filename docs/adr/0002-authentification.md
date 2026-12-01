@@ -14,7 +14,7 @@ uniquement côté serveur, à l'inverse du prototype (`docs/05`).
 
 ## Décisions
 
-### Argon2id pour les mots de passe et les codes magasin
+### Argon2id pour les mots de passe (personnes et magasins)
 
 - Paquet `argon2`, variante **Argon2id**, 64 Mio de mémoire, 3 passes, 4 voies (`apps/api/src/auth/passwords.ts`).
   Au-dessus des minimums OWASP (19 Mio, 2 passes) ; environ 50 à 100 ms par vérification.
@@ -36,7 +36,7 @@ lisible), SHA-256 seul (interdit par `CLAUDE.md`).
   base ne permet pas de reprendre une session.
 - Expiration par inactivité et par durée maximale, plus courtes pour les comptes magasin (30 min et 12 h).
 - Rotation de l'identifiant à la connexion et après la double authentification ; déconnexion simple et totale.
-- Révocation **immédiate** à la désactivation d'un compte, au renouvellement d'un code magasin, à la
+- Révocation **immédiate** à la désactivation d'un compte, à la réinitialisation du mot de passe d'un magasin, à la
   réinitialisation d'un mot de passe et au changement de profil ou d'entités.
 - CSRF : jeton aléatoire propre à la session, exigé sur toute requête qui modifie des données (en-tête
   `x-csrf-token`), en plus du contrôle de l'en-tête `Origin`.
@@ -102,3 +102,14 @@ Rien ne change dans `policy`, `PermissionGrant`, les rattachements ni le journal
 - La liste des mots de passe courants est livrée avec l'API (`apps/api/src/auth/data/`, environ 430 Ko).
 - Le journal d'audit est non modifiable au niveau de la base ; une purge réglementaire passera par une migration
   dédiée (A13).
+
+## Révision : décision de la DSI (décembre 2026)
+
+- **Double authentification proposée, imposée à personne** : `MFA_REQUIRED_ROLES` vide et
+  `MFA_REQUIRED_MULTI_ENTITY=false` par défaut. Le mécanisme reste entier (enrôlement volontaire depuis « Mon
+  compte », codes de secours, réinitialisation par l'administrateur) et peut être réimposé par réglage.
+- **Comptes magasin : Gescode et mot de passe** choisi par le magasin, à la place du code d'accès de 16 caractères
+  généré par le serveur. Activation et réinitialisation par lien envoyé à l'adresse e-mail du magasin (référentiel
+  des magasins) ; « Réinitialiser le mot de passe » (administrateur, DRH) remplace « Générer un nouveau code ».
+- **« Mot de passe oublié » pour tous** : e-mail ou Gescode ; limité par adresse IP et par compte.
+- Risques résiduels et garde-fous : `docs/05-securite-rgpd.md`.

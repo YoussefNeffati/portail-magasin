@@ -1,11 +1,12 @@
 /**
- * Authentification derrière une interface unique (docs/01, question A5) : mot de passe local et
- * code d'accès magasin d'abord, OIDC / Entra ID plus tard sans toucher aux droits.
+ * Authentification derrière une interface unique (docs/01, question A5) : mot de passe local
+ * (e-mail pour une personne, Gescode pour un compte magasin) d'abord, OIDC / Entra ID plus tard
+ * sans toucher aux droits.
  * L'autorisation (rôles, périmètre) n'est pas ici : elle relève de `src/policy`.
  */
 export type Credentials =
   | { kind: 'password'; email: string; password: string }
-  | { kind: 'store-access-code'; gescode: string; accessCode: string };
+  | { kind: 'store-password'; gescode: string; password: string };
 
 export type AuthenticationFailure = 'invalid-credentials' | 'unavailable';
 

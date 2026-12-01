@@ -105,7 +105,7 @@ export class AlertService {
         rule: 'LOGIN_FAILURES',
         title: 'Échecs de connexion anormaux',
         detail: `${String(failures)} échec(s) de connexion en 15 minutes (seuil ${String(config.ALERT_LOGIN_FAILURES)}).`,
-        runbook: 'Compte ou code magasin compromis',
+        runbook: 'Compte ou mot de passe magasin compromis',
       });
     return alerts;
   }

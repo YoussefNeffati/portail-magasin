@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 /**
- * Affichage unique d'un secret (code magasin, codes de secours) : il n'est conservé nulle part
+ * Affichage unique d'un secret (codes de secours) : il n'est conservé nulle part
  * côté navigateur et disparaît en quittant la page.
  */
 export function OneTimeSecret({ label, values }: { label: string; values: string[] }) {

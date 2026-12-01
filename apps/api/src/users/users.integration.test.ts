@@ -199,39 +199,89 @@ describeDb('administration des comptes (intégration)', () => {
   });
 
   describe('comptes magasin', () => {
-    it('crée un compte magasin et n’affiche son code qu’une fois', async () => {
+    it('crée un compte magasin : lien d’activation à l’adresse du magasin, aucun secret renvoyé', async () => {
       const store = await createStore(prisma, entityA.id);
       const response = await admin.post('/admin/users', {
         kind: 'STORE_ACCOUNT',
         storeId: store.id,
       });
       expect(response.statusCode).toBe(201);
-      const { user, accessCode } = response.json<{ user: { id: string }; accessCode: string }>();
-      expect(accessCode).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
-      expect((await admin.get(`/admin/users/${user.id}`)).body).not.toContain(
-        accessCode.replaceAll('-', ''),
-      );
-      expect((await new TestClient(app).login(store.gescode, accessCode)).statusCode).toBe(200);
+      const body = response.json<{ user: { id: string; activated: boolean } }>();
+      expect(Object.keys(body)).toEqual(['user']);
+      expect(body.user.activated).toBe(false);
+      // Le magasin choisit son mot de passe avec le lien reçu sur son adresse.
+      const token = mailbox.linkTokenTo(store.email ?? '');
+      expect(token).toBeDefined();
+      expect(mailbox.lastTo(store.email ?? '')?.text).toContain(store.gescode);
+      const anonymous = new TestClient(app);
+      expect(
+        (
+          await anonymous.post('/auth/activate', {
+            token,
+            password: 'mot de passe du magasin fictif',
+          })
+        ).statusCode,
+      ).toBe(204);
+      expect(
+        (await new TestClient(app).login(store.gescode, 'mot de passe du magasin fictif'))
+          .statusCode,
+      ).toBe(200);
       expect(
         (await admin.post('/admin/users', { kind: 'STORE_ACCOUNT', storeId: store.id })).statusCode,
       ).toBe(409);
     });
 
-    it('un nouveau code invalide l’ancien immédiatement et ferme les sessions', async () => {
+    it('magasin sans e-mail : création refusée, réinitialisation refusée sans couper l’accès', async () => {
+      const store = await createStore(prisma, entityA.id);
+      await prisma.store.update({ where: { id: store.id }, data: { email: null } });
+      const created = await admin.post('/admin/users', {
+        kind: 'STORE_ACCOUNT',
+        storeId: store.id,
+      });
+      expect(created.statusCode).toBe(400);
+      expect(created.json<{ error: { message: string } }>().error.message).toMatch(
+        /n’a pas d’adresse e-mail/,
+      );
+      const account = await createStoreAccount(prisma, store);
+      const detail = await admin.get(`/admin/users/${account.user.id}`);
+      expect(detail.json<{ storeEmailMissing: boolean }>().storeEmailMissing).toBe(true);
+      expect(
+        (await admin.post(`/admin/users/${account.user.id}/store-password-reset`)).statusCode,
+      ).toBe(400);
+      expect((await new TestClient(app).login(account.gescode, account.password)).statusCode).toBe(
+        200,
+      );
+    });
+
+    it('réinitialisation par la DRH : l’ancien mot de passe cesse aussitôt, sessions fermées, lien au magasin', async () => {
       const store = await createStore(prisma, entityA.id);
       const account = await createStoreAccount(prisma, store);
       const shop = new TestClient(app);
-      await shop.loginFully(account.gescode, account.accessCode);
-      const renewed = await drh.post(`/admin/users/${account.user.id}/store-code`);
-      expect(renewed.statusCode).toBe(200);
-      const { accessCode } = renewed.json<{ accessCode: string }>();
+      await shop.loginFully(account.gescode, account.password);
+      const reset = await drh.post(`/admin/users/${account.user.id}/store-password-reset`);
+      expect(reset.statusCode).toBe(204);
       expect((await shop.get('/stores')).statusCode).toBe(401);
+      expect((await new TestClient(app).login(account.gescode, account.password)).statusCode).toBe(
+        401,
+      );
+      const token = mailbox.linkTokenTo(store.email ?? '');
       expect(
-        (await new TestClient(app).login(account.gescode, account.accessCode)).statusCode,
-      ).toBe(401);
-      expect((await new TestClient(app).login(account.gescode, accessCode)).statusCode).toBe(200);
-      const user = await prisma.user.findUniqueOrThrow({ where: { id: account.user.id } });
-      expect(user.secretRotatedAt?.getTime()).toBeGreaterThan(Date.now() - 60_000);
+        (
+          await new TestClient(app).post('/auth/activate', {
+            token,
+            password: 'nouveau mot de passe du magasin',
+          })
+        ).statusCode,
+      ).toBe(204);
+      expect(
+        (await new TestClient(app).login(account.gescode, 'nouveau mot de passe du magasin'))
+          .statusCode,
+      ).toBe(200);
+      expect(
+        await prisma.auditLog.count({
+          where: { action: 'user.store_password.reset', resourceId: account.user.id },
+        }),
+      ).toBe(1);
     });
 
     it('le déblocage remet les compteurs à zéro', async () => {
@@ -331,7 +381,7 @@ describeDb('administration des comptes (intégration)', () => {
       const store = await createStore(prisma, entityA.id);
       const account = await createStoreAccount(prisma, store);
       const shop = new TestClient(app);
-      await shop.loginFully(account.gescode, account.accessCode);
+      await shop.loginFully(account.gescode, account.password);
       const permissionsOf = async () =>
         (await shop.get('/auth/session')).json<{ permissions: string[] }>().permissions;
       expect(await permissionsOf()).not.toContain('stats');

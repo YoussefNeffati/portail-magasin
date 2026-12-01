@@ -1,6 +1,6 @@
 # Guide : siège Juridique
 
-**Connexion** : double authentification obligatoire. Chaque consultation d'un dossier est tracée.
+**Connexion** : adresse professionnelle et mot de passe ; double authentification proposée et recommandée. Chaque consultation d'un dossier est tracée.
 
 | Je veux…                                                                     | Où                                                                                                                 |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |

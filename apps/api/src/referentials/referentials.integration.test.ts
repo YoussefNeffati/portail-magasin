@@ -134,7 +134,7 @@ describeDb('référentiels (intégration)', () => {
       const other = await createStore(prisma, entityA.id);
       const account = await createStoreAccount(prisma, mine);
       const shop = new TestClient(app);
-      await shop.loginFully(account.gescode, account.accessCode);
+      await shop.loginFully(account.gescode, account.password);
       expect(await storeIds(shop)).toEqual([mine.id]);
       expect(await storeIds(shop, `?q=${other.gescode}`)).toEqual([]);
       expect((await shop.get(`/stores/${other.id}`)).statusCode).toBe(404);
@@ -217,7 +217,7 @@ describeDb('référentiels (intégration)', () => {
       const account = await createStoreAccount(prisma, store);
       await prisma.equipment.create({ data: { storeId: store.id, type: 'Meuble froid' } });
       const shop = new TestClient(app);
-      await shop.loginFully(account.gescode, account.accessCode);
+      await shop.loginFully(account.gescode, account.password);
       expect((await shop.get('/stores')).statusCode).toBe(200);
 
       const response = await admin.post(`/stores/${store.id}/deactivate`, {
@@ -228,9 +228,9 @@ describeDb('référentiels (intégration)', () => {
         deactivationReason: 'Cession (fictive)',
       });
       expect((await shop.get('/stores')).statusCode).toBe(401);
-      expect(
-        (await new TestClient(app).login(account.gescode, account.accessCode)).statusCode,
-      ).toBe(401);
+      expect((await new TestClient(app).login(account.gescode, account.password)).statusCode).toBe(
+        401,
+      );
       expect(await prisma.equipment.count({ where: { storeId: store.id } })).toBe(1);
       expect(await storeIds(admin, '?status=inactive')).toContain(store.id);
       expect(await storeIds(admin, '?status=active')).not.toContain(store.id);
@@ -242,9 +242,9 @@ describeDb('référentiels (intégration)', () => {
 
       // Réactiver le magasin ne réactive pas son compte (hypothèse prudente).
       await admin.post(`/stores/${store.id}/reactivate`);
-      expect(
-        (await new TestClient(app).login(account.gescode, account.accessCode)).statusCode,
-      ).toBe(401);
+      expect((await new TestClient(app).login(account.gescode, account.password)).statusCode).toBe(
+        401,
+      );
     });
 
     it('un administrateur limité à une entité ne gère pas les magasins de l’autre', async () => {

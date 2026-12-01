@@ -6,6 +6,9 @@ import { totp } from './support/totp';
 // Comptes fictifs créés par seed:demo (voir e2e/global-setup.ts).
 const ADMIN = 'admin@example.test';
 const MR = 'mr.nord@example.test';
+// Compte magasin fictif du seed et l'adresse de son magasin.
+const STORE = '900101';
+const STORE_EMAIL = 'magasin.900101@example.test';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -23,11 +26,16 @@ async function logout(page: Page) {
 
 let manualKey = '';
 
-test('connexion avec enrôlement puis vérification de la double authentification, et déconnexion', async ({
+test('connexion sans double authentification imposée, activation facultative, puis code demandé', async ({
   page,
 }) => {
-  // Première connexion d'un administrateur : l'enrôlement est obligatoire avant tout accès.
+  // Décision de la DSI : aucune double authentification imposée, même à l'administrateur.
   await login(page, ADMIN, E2E_PASSWORD);
+  await expect(page.getByRole('heading', { level: 1, name: 'Accueil' })).toBeVisible();
+  // Elle reste proposée depuis « Mon compte ».
+  await page.getByRole('link', { name: 'Mon compte' }).click();
+  await expect(page.getByText('Recommandée.')).toBeVisible();
+  await page.getByRole('link', { name: 'Activer' }).click();
   await expect(
     page.getByRole('heading', { name: 'Activer la double authentification' }),
   ).toBeVisible();
@@ -73,9 +81,9 @@ test('connexion avec enrôlement puis vérification de la double authentificatio
 test('réinitialisation du mot de passe par lien à usage unique', async ({ page }) => {
   await page.goto('/connexion');
   await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click();
-  await page.getByLabel('Adresse e-mail professionnelle').fill(MR);
+  await page.getByLabel('Adresse e-mail ou Gescode').fill(MR);
   await page.getByRole('button', { name: 'Recevoir un lien' }).click();
-  await expect(page.getByRole('status')).toContainText('Si un compte correspond à cette adresse');
+  await expect(page.getByRole('status')).toContainText('Si un compte correspond à cet identifiant');
 
   const link = await lastLinkSentTo(MR);
   await page.goto(link);
@@ -107,4 +115,22 @@ test('réinitialisation du mot de passe par lien à usage unique', async ({ page
   await login(page, MR, newPassword);
   await expect(page.getByRole('heading', { level: 1, name: 'Accueil' })).toBeVisible();
   await logout(page);
+});
+
+test('compte magasin : mot de passe oublié avec le Gescode, lien reçu à l’adresse du magasin', async ({
+  page,
+}) => {
+  await page.goto('/connexion');
+  await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click();
+  await page.getByLabel('Adresse e-mail ou Gescode').fill(STORE);
+  await page.getByRole('button', { name: 'Recevoir un lien' }).click();
+  await expect(page.getByRole('status')).toContainText('Si un compte correspond à cet identifiant');
+
+  // Le lien ouvre la page de choix du mot de passe (le changement complet est couvert par les
+  // tests d'intégration ; ici, le mot de passe du magasin de démonstration reste inchangé, les
+  // autres parcours l'utilisent en parallèle).
+  await page.goto(await lastLinkSentTo(STORE_EMAIL));
+  await expect(
+    page.getByRole('heading', { name: 'Choisir un nouveau mot de passe' }),
+  ).toBeVisible();
 });

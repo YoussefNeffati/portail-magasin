@@ -216,10 +216,10 @@ export const authRoutes: FastifyPluginCallbackZod<{ services: AppServices }> = (
       },
     },
     async (request, reply) => {
-      await auth.requestPasswordReset(request.body.email, request.ip, request);
+      await auth.requestPasswordReset(request.body.identifier, request.ip, request);
       return reply.status(202).send({
         message:
-          'Si un compte correspond à cette adresse, un lien de réinitialisation vient d’être envoyé.',
+          'Si un compte correspond à cet identifiant, un lien de réinitialisation vient d’être envoyé à son adresse e-mail (celle du magasin pour un compte magasin).',
       });
     },
   );

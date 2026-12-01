@@ -91,9 +91,9 @@ describeDb('flux financier (intégration)', () => {
     const accountA = await createStoreAccount(prisma, storeA);
     const accountB = await createStoreAccount(prisma, storeB);
     shopA = new TestClient(app);
-    await shopA.loginFully(accountA.gescode, accountA.accessCode);
+    await shopA.loginFully(accountA.gescode, accountA.password);
     shopB = new TestClient(app);
-    await shopB.loginFully(accountB.gescode, accountB.accessCode);
+    await shopB.loginFully(accountB.gescode, accountB.password);
     const login = async (role: 'HQ_FINANCE' | 'ADMIN' | 'HQ_TECH', entities: string[]) => {
       const person = await createPerson(prisma, { role, legalEntityIds: entities, mfa: true });
       const client = new TestClient(app);

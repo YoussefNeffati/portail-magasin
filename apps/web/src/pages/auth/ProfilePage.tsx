@@ -99,36 +99,34 @@ export function ProfilePage() {
           </div>
         )}
 
-        {user.kind === 'PERSON' && (
-          <form className="card form" onSubmit={(event) => void changePassword(event)} noValidate>
-            <h2>Changer de mot de passe</h2>
-            {result && <Alert tone={result.tone}>{result.text}</Alert>}
-            <Field
-              label="Mot de passe actuel"
-              type="password"
-              autoComplete="current-password"
-              value={current}
-              onChange={(event) => {
-                setCurrent(event.target.value);
-              }}
-              error={result?.error?.fieldMessage('currentPassword')}
-            />
-            <Field
-              label="Nouveau mot de passe"
-              type="password"
-              autoComplete="new-password"
-              value={next}
-              onChange={(event) => {
-                setNext(event.target.value);
-              }}
-              hint="12 caractères minimum."
-              error={result?.error?.fieldMessage('newPassword')}
-            />
-            <button type="submit" className="button-primary">
-              Enregistrer
-            </button>
-          </form>
-        )}
+        <form className="card form" onSubmit={(event) => void changePassword(event)} noValidate>
+          <h2>Changer de mot de passe</h2>
+          {result && <Alert tone={result.tone}>{result.text}</Alert>}
+          <Field
+            label="Mot de passe actuel"
+            type="password"
+            autoComplete="current-password"
+            value={current}
+            onChange={(event) => {
+              setCurrent(event.target.value);
+            }}
+            error={result?.error?.fieldMessage('currentPassword')}
+          />
+          <Field
+            label="Nouveau mot de passe"
+            type="password"
+            autoComplete="new-password"
+            value={next}
+            onChange={(event) => {
+              setNext(event.target.value);
+            }}
+            hint="12 caractères minimum."
+            error={result?.error?.fieldMessage('newPassword')}
+          />
+          <button type="submit" className="button-primary">
+            Enregistrer
+          </button>
+        </form>
 
         <div className="card">
           <h2>Sessions</h2>

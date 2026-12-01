@@ -85,7 +85,8 @@ défaut fournies par migration. Le profil `admin` ne peut pas perdre le droit `a
    dans les statistiques, la recherche, les exports, les notifications et les listes déroulantes.
 10. **Profils transverses** : administrateur, direction, DRH et services du siège technique, informatique, juridique et
     finance ont accès aux deux entités. Le profil siège en consultation est à confirmer (B5). Comme un compte
-    transverse expose les deux entités, la double authentification y est obligatoire.
+    transverse expose les deux entités, la double authentification y était obligatoire ; décision de la DSI
+    (décembre 2026) : elle est proposée et non imposée (réglage `MFA_REQUIRED_MULTI_ENTITY` pour la réimposer).
 11. **MR et DR** appartiennent à une seule entité ; un compte magasin appartient à l'entité de son magasin. Le serveur
     refuse de rattacher à un MR (ou à un DR) des magasins d'entités différentes, à la saisie comme à l'import.
 12. Les contenus et modèles de documents sont partagés. Les prestataires, contacts et adresses d'envoi sont
@@ -95,7 +96,8 @@ défaut fournies par migration. Le profil `admin` ne peut pas perdre le droit `a
 ## Délégation de la gestion des comptes
 
 L'administrateur et le compte DRH créent et désactivent les comptes. La DRH reçoit une permission réduite
-`users.manage.limited` : créer, désactiver, renouveler un code magasin, débloquer un compte magasin ; **pas** de
+`users.manage.limited` : créer, désactiver, réinitialiser le mot de passe d'un compte magasin, débloquer un compte
+magasin ; **pas** de
 création de compte administrateur ou direction, pas de modification des droits. Toute action est tracée.
 
 L'**import de comptes** (fichier Excel) est réservé à `users.manage` (administrateur) : il applique les mêmes règles

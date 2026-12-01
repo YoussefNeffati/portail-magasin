@@ -99,7 +99,7 @@ describeDb('robustesse des entrées (fuzzing léger)', () => {
     await adminClient.loginFully(admin.email, TEST_PASSWORD, admin.mfaSecret);
     const account = await createStoreAccount(prisma, store);
     const storeClient = new TestClient(app);
-    await storeClient.loginFully(account.gescode, account.accessCode);
+    await storeClient.loginFully(account.gescode, account.password);
     clients.push(['ADMIN', adminClient], ['STORE', storeClient]);
   });
 

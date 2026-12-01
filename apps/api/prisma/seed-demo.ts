@@ -2,13 +2,12 @@
  * Données de démonstration : uniquement fictives (CLAUDE.md, docs/05). Noms, adresses, e-mails
  * (domaine example.test) et téléphones sont inventés. Idempotent : ce qui existe déjà n'est pas
  * modifié. Aucun mot de passe en dur : SEED_DEMO_PASSWORD (12 caractères minimum) ou, à défaut,
- * un mot de passe aléatoire affiché une seule fois. Les codes des comptes magasin créés sont
- * affichés une seule fois.
+ * un mot de passe aléatoire affiché une seule fois. Il sert aux comptes personnels comme aux
+ * comptes magasin (identifiant : Gescode).
  *
  * Sur l'environnement dev d'Azure (NODE_ENV=production, APP_ENVIRONMENT=dev, lancé par
  * scripts/demarrage.mjs) : rien de secret n'est écrit dans les journaux. SEED_DEMO_PASSWORD
- * (Key Vault) est obligatoire, les comptes magasin sont créés sans code utilisable (à générer
- * dans « Comptes ») et les fichiers vont dans le stockage Blob configuré.
+ * (Key Vault) est obligatoire et les fichiers vont dans le stockage Blob configuré.
  */
 import { createHash } from 'node:crypto';
 import {
@@ -21,7 +20,6 @@ import {
 } from '@portail/shared';
 import { randomCode } from '../src/auth/crypto.js';
 import { hashSecret, passwordPolicyIssues } from '../src/auth/passwords.js';
-import { formatStoreAccessCode, generateStoreAccessCode } from '../src/auth/store-codes.js';
 import { createPrismaClient } from '../src/db.js';
 import { DiskFileStorage } from '../src/adapters/storage/disk-file-storage.js';
 import { BlobFileStorage } from '../src/adapters/storage/blob-file-storage.js';
@@ -385,27 +383,21 @@ for (const account of accounts) {
 for (const store of [stores[0], stores[1], stores[7]]) {
   if (!store) continue;
   if (await prisma.user.findUnique({ where: { login: store.gescode } })) {
-    out(`  = compte magasin ${store.gescode} (existe déjà, code inchangé)`);
+    out(`  = compte magasin ${store.gescode} (existe déjà, inchangé)`);
     continue;
   }
-  // Hébergé : code aléatoire jeté, jamais affiché ; l'administrateur le génère dans « Comptes ».
-  const code = generateStoreAccessCode();
   await prisma.user.create({
     data: {
       kind: 'STORE_ACCOUNT',
       login: store.gescode,
       role: 'STORE',
-      passwordHash: await hashSecret(code),
-      secretRotatedAt: hostedDev ? null : new Date(),
+      passwordHash,
+      passwordChangedAt: new Date(),
       entityAccesses: { create: [{ legalEntityId: store.legalEntityId }] },
       storeAccesses: { create: [{ storeId: store.id }] },
     },
   });
-  out(
-    hostedDev
-      ? `  + compte magasin ${store.gescode} : code à générer dans « Comptes »`
-      : `  + compte magasin ${store.gescode} : code ${formatStoreAccessCode(code)} (affiché une seule fois)`,
-  );
+  out(`  + compte magasin ${store.gescode} (identifiant : Gescode, même mot de passe)`);
 }
 
 // ─── Demandes d'intervention : une cinquantaine, sur tous les statuts (fictives) ──────────────
@@ -1252,8 +1244,8 @@ if ((await prisma.contentPage.count({ where: { slug: { startsWith: 'demo-' } } }
 out();
 out(
   providedPassword
-    ? 'Mot de passe des comptes personnels créés : celui de SEED_DEMO_PASSWORD.'
-    : `Mot de passe des comptes personnels créés (affiché une seule fois) : ${demoPassword}`,
+    ? 'Mot de passe des comptes créés (personnes et magasins) : celui de SEED_DEMO_PASSWORD.'
+    : `Mot de passe des comptes créés, personnes et magasins (affiché une seule fois) : ${demoPassword}`,
 );
-out('La double authentification sera demandée à la première connexion des profils concernés.');
+out('La double authentification est facultative : chacun peut l’activer depuis « Mon compte ».');
 await prisma.$disconnect();

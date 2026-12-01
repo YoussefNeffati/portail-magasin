@@ -1,6 +1,6 @@
 # Guide : direction
 
-**Connexion** : double authentification obligatoire.
+**Connexion** : adresse professionnelle et mot de passe. La double authentification est proposée (« Mon compte ») et recommandée.
 
 | Je veux…                                                       | Où                                                  |
 | -------------------------------------------------------------- | --------------------------------------------------- |

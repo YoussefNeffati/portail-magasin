@@ -1,17 +1,10 @@
-import {
-  adminUserSchema,
-  ROLE_LABELS,
-  SPACE_LABELS,
-  storeCodeResponseSchema,
-  type AdminUser,
-} from '@portail/shared';
+import { adminUserSchema, ROLE_LABELS, SPACE_LABELS, type AdminUser } from '@portail/shared';
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { api, errorMessage } from '../../api/client';
 import { useApi } from '../../api/useApi';
 import { useAuth } from '../../auth/auth-context';
 import { Alert } from '../../components/Alert';
-import { OneTimeSecret } from '../../components/OneTimeSecret';
 import { AttachmentFields, type Attachments } from './AttachmentFields';
 import { useReferentials } from './referentials';
 import { displayName, formatDate } from './labels';
@@ -24,7 +17,6 @@ export function UserDetailPage() {
   const { data: user, error, reload } = useApi(`/admin/users/${id}`, adminUserSchema);
   const { entities, stores, managers } = useReferentials();
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string }>();
-  const [newCode, setNewCode] = useState<string>();
   const [editing, setEditing] = useState(false);
   const justCreated = (location.state as { created?: boolean } | null)?.created === true;
 
@@ -67,7 +59,12 @@ export function UserDetailPage() {
       <h1 id="titre-compte">{displayName(user)}</h1>
       {justCreated && <Alert tone="success">Compte créé. Un lien d’activation a été envoyé.</Alert>}
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
-      {newCode && <OneTimeSecret label="Nouveau code d’accès du magasin :" values={[newCode]} />}
+      {user.storeEmailMissing && (
+        <Alert tone="error">
+          Ce magasin n’a pas d’adresse e-mail : le compte ne peut recevoir ni lien d’activation ni
+          lien de réinitialisation. Renseignez-la dans « Référentiels », puis « Magasins ».
+        </Alert>
+      )}
 
       <div className="grid-2">
         <div className="card">
@@ -125,8 +122,8 @@ export function UserDetailPage() {
             )}
             {user.kind === 'STORE_ACCOUNT' && (
               <>
-                <dt>Code renouvelé le</dt>
-                <dd>{formatDate(user.secretRotatedAt)}</dd>
+                <dt>Mot de passe choisi le</dt>
+                <dd>{formatDate(user.passwordChangedAt)}</dd>
               </>
             )}
             <dt>Échecs de connexion récents</dt>
@@ -151,21 +148,18 @@ export function UserDetailPage() {
           )}
           {mayAct && (
             <div className="stack">
-              {user.kind === 'STORE_ACCOUNT' && (
+              {user.kind === 'STORE_ACCOUNT' && user.activated && user.isActive && (
                 <button
                   type="button"
                   className="button-secondary"
+                  disabled={user.storeEmailMissing}
                   onClick={() =>
-                    void run('Générer un nouveau code', async () => {
-                      const result = await api(`/admin/users/${user.id}/store-code`, {
-                        method: 'POST',
-                        schema: storeCodeResponseSchema,
-                      });
-                      setNewCode(result.accessCode);
-                    })
+                    void run('Réinitialiser le mot de passe du magasin', () =>
+                      api(`/admin/users/${user.id}/store-password-reset`, { method: 'POST' }),
+                    )
                   }
                 >
-                  Générer un nouveau code
+                  Réinitialiser le mot de passe
                 </button>
               )}
               {user.failedAttempts > 0 && (
@@ -181,10 +175,11 @@ export function UserDetailPage() {
                   Débloquer
                 </button>
               )}
-              {user.kind === 'PERSON' && !user.activated && user.isActive && (
+              {!user.activated && user.isActive && (
                 <button
                   type="button"
                   className="button-secondary"
+                  disabled={user.storeEmailMissing}
                   onClick={() =>
                     void run('Renvoyer le lien d’activation', () =>
                       api(`/admin/users/${user.id}/activation`, { method: 'POST' }),

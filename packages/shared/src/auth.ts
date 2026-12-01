@@ -5,7 +5,7 @@ import { roleSchema, spaceSchema, userKindSchema } from './roles.js';
 /** Identifiant : e-mail professionnel (personne) ou Gescode (compte magasin). */
 export const loginRequestSchema = z.object({
   identifier: z.string().trim().min(1, 'Identifiant obligatoire.').max(254),
-  secret: z.string().min(1, 'Mot de passe ou code obligatoire.').max(256),
+  secret: z.string().min(1, 'Mot de passe obligatoire.').max(256),
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
@@ -36,8 +36,9 @@ export const tokenPasswordRequestSchema = z.object({
   password: newPassword,
 });
 
+/** Mot de passe oublié, pour tous les comptes : adresse e-mail (personne) ou Gescode (magasin). */
 export const passwordResetRequestSchema = z.object({
-  email: z.email('Adresse e-mail invalide.').max(254),
+  identifier: z.string().trim().min(1, 'Identifiant obligatoire.').max(254),
 });
 
 export const passwordChangeRequestSchema = z.object({

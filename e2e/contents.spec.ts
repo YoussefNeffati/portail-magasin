@@ -1,22 +1,14 @@
-import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { E2E_STORE_CODES_FILE } from './support/env';
+import { E2E_PASSWORD } from './support/env';
 
 // Compte magasin fictif du seed : Franprix démo 1, qui a un DUERP de démonstration.
 const STORE = '900001';
 
-function storeCode(gescode: string): string {
-  const codes = JSON.parse(readFileSync(E2E_STORE_CODES_FILE, 'utf8')) as Record<string, string>;
-  const code = codes[gescode];
-  if (!code) throw new Error(`Code du magasin ${gescode} absent de la sortie du seed.`);
-  return code;
-}
-
 async function loginStore(page: Page) {
   await page.goto('/connexion');
   await page.getByLabel('Identifiant').fill(STORE);
-  await page.getByLabel('Code d’accès du magasin', { exact: true }).fill(storeCode(STORE));
+  await page.getByLabel('Mot de passe', { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeVisible();
 }

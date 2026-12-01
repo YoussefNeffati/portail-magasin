@@ -38,10 +38,10 @@ describeDb('contenus, documents, formations, contacts (intégration)', () => {
     await prisma.store.update({ where: { id: storeMonop.id }, data: { banner: 'MONOP' } });
     shopA = new TestClient(app);
     const accountA = await createStoreAccount(prisma, storeA);
-    await shopA.loginFully(accountA.gescode, accountA.accessCode);
+    await shopA.loginFully(accountA.gescode, accountA.password);
     shopMonop = new TestClient(app);
     const accountMonop = await createStoreAccount(prisma, storeMonop);
-    await shopMonop.loginFully(accountMonop.gescode, accountMonop.accessCode);
+    await shopMonop.loginFully(accountMonop.gescode, accountMonop.password);
     const login = async (role: 'ADMIN' | 'HQ_HR' | 'HQ_TECH', mfa = true) => {
       const person = await createPerson(prisma, { role, legalEntityIds: [entity.id], mfa });
       const client = new TestClient(app);

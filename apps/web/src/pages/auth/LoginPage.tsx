@@ -5,7 +5,7 @@ import { pathForStage, useAuth } from '../../auth/auth-context';
 import { Alert } from '../../components/Alert';
 import { Field } from '../../components/Field';
 
-/** Connexion : e-mail + mot de passe (personnes) ou Gescode + code d'accès (comptes magasin). */
+/** Connexion : e-mail (personnes) ou Gescode (comptes magasin), et mot de passe. */
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -14,7 +14,6 @@ export function LoginPage() {
   const [secret, setSecret] = useState('');
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
-  const isStore = identifier.trim() !== '' && !identifier.includes('@');
   const from = (location.state as { from?: string } | null)?.from;
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -51,7 +50,7 @@ export function LoginPage() {
           hint="Adresse e-mail professionnelle, ou Gescode pour un compte magasin."
         />
         <Field
-          label={isStore ? 'Code d’accès du magasin' : 'Mot de passe'}
+          label="Mot de passe"
           name="password"
           type="password"
           autoComplete="current-password"
@@ -66,9 +65,6 @@ export function LoginPage() {
         </button>
         <p className="form-links">
           <Link to="/mot-de-passe-oublie">Mot de passe oublié ?</Link>
-        </p>
-        <p className="hint">
-          Compte magasin : en cas de perte du code, contactez l’administrateur ou la DRH.
         </p>
       </form>
     </section>

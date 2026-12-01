@@ -106,9 +106,9 @@ describeDb('juridique (intégration)', () => {
     const accountA = await createStoreAccount(prisma, storeA);
     const accountB = await createStoreAccount(prisma, storeB);
     shopA = new TestClient(app);
-    await shopA.loginFully(accountA.gescode, accountA.accessCode);
+    await shopA.loginFully(accountA.gescode, accountA.password);
     shopB = new TestClient(app);
-    await shopB.loginFully(accountB.gescode, accountB.accessCode);
+    await shopB.loginFully(accountB.gescode, accountB.password);
     const login = async (
       role: 'HQ_LEGAL' | 'HQ_TECH' | 'ADMIN' | 'DIRECTION' | 'HQ_CONSULT',
       entities: string[],

@@ -23,15 +23,13 @@
    puis « Import »).
 2. **Comptes du siège et MR/DR** : « Comptes », puis « Nouveau compte », ou en nombre avec « Importer des
    comptes » (modèle vierge, prévisualisation ligne par ligne ; voir `docs/exploitation/deploiement.md`).
-   L'activation se fait par lien, la double authentification à la première connexion.
-3. **Comptes magasin** : « Comptes », puis « Nouveau compte », type « compte magasin ». Un compte magasin importé
-   est créé sans code utilisable : générer son code avec « Générer un nouveau code ».
-   - Le **code s'affiche une seule fois**. Il est remis au directeur en main propre ou par téléphone après
-     vérification d'identité, **jamais** par mail ni dans un fichier.
-   - Tracer la remise : date et personne, sans le code.
-4. Lancer `pilote-verifier.ts` et corriger chaque point « ✘ ».
-5. Pendant le pilote, **générer un nouveau code** à chaque départ ou mutation d'une personne qui le connaît
-   (`docs/05`).
+   L'activation se fait par lien ; la double authentification est facultative (décision de la DSI).
+3. **Comptes magasin** : vérifier d'abord l'**adresse e-mail de chaque magasin** dans le référentiel. Puis
+   « Comptes », « Nouveau compte », type « compte magasin » (ou l'import). Le magasin reçoit sur son adresse un lien
+   pour choisir son mot de passe ; il se connecte ensuite avec son Gescode et ce mot de passe.
+4. Lancer `pilote-verifier.ts` et corriger chaque point « ✘ » (e-mail du magasin, mot de passe choisi).
+5. Pendant le pilote, **réinitialiser le mot de passe** du magasin (« Comptes », « Réinitialiser le mot de passe »)
+   à chaque départ ou mutation d'une personne qui le connaît (`docs/05`).
 
 ## Déroulé
 

@@ -1,28 +1,15 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { E2E_PASSWORD, E2E_STORE_CODES_FILE } from './support/env';
-import { totp } from './support/totp';
+import { E2E_PASSWORD } from './support/env';
 
 // Comptes fictifs du seed : un magasin et le compte DRH (siège RH).
 const STORE = '900002';
 const DRH = 'drh@example.test';
 const EMPLOYEE_LAST_NAME = 'Nomfictif-E2E';
 
-function storeCode(gescode: string): string {
-  const codes = JSON.parse(readFileSync(E2E_STORE_CODES_FILE, 'utf8')) as Record<string, string>;
-  const code = codes[gescode];
-  if (!code) throw new Error(`Code du magasin ${gescode} absent de la sortie du seed.`);
-  return code;
-}
-
 async function login(page: Page, identifier: string, password: string) {
   await page.goto('/connexion');
   await page.getByLabel('Identifiant').fill(identifier);
-  await page
-    .getByLabel(/^\d+$/.test(identifier) ? 'Code d’accès du magasin' : 'Mot de passe', {
-      exact: true,
-    })
-    .fill(password);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeVisible();
 }
@@ -40,7 +27,7 @@ test('demande de sanction : dépôt magasin, compléments, convocation, entretie
 }) => {
   // 1. Le magasin dépose la demande.
   const store = await browser.newPage();
-  await login(store, STORE, storeCode(STORE));
+  await login(store, STORE, E2E_PASSWORD);
   await store
     .getByRole('navigation', { name: 'Navigation principale' })
     .getByRole('link', { name: 'RH', exact: true })
@@ -68,12 +55,6 @@ test('demande de sanction : dépôt magasin, compléments, convocation, entretie
   // 2. La RH demande des compléments.
   const hr = await browser.newPage();
   await login(hr, DRH, E2E_PASSWORD);
-  await hr.getByRole('button', { name: 'Afficher le QR code' }).click();
-  await hr.getByText('Impossible de scanner ? Saisir la clé à la main').click();
-  const key = (await hr.locator('.manual-key').textContent()) ?? '';
-  await hr.getByLabel('Code à 6 chiffres').fill(totp(key));
-  await hr.getByRole('button', { name: 'Activer' }).click();
-  await hr.getByRole('link', { name: 'Continuer' }).click();
   await hr
     .getByRole('navigation', { name: 'Navigation principale' })
     .getByRole('link', { name: 'RH', exact: true })

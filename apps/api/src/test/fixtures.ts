@@ -3,7 +3,6 @@ import type { Permission, Role, Space } from '@portail/shared';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
 import { SecretBox } from '../auth/crypto.js';
 import { hashSecret } from '../auth/passwords.js';
-import { generateStoreAccessCode } from '../auth/store-codes.js';
 import { generateTotpSecret, totpCode, totpStep } from '../auth/totp.js';
 import { CSRF_HEADER } from '../policy/access.js';
 import { DEFAULT_SPACES } from '../policy/defaults.js';
@@ -32,7 +31,13 @@ export async function createEntity(prisma: PrismaClient, label = 'Entité') {
 export async function createStore(prisma: PrismaClient, legalEntityId: string) {
   const gescode = String(randomInt(100_000, 999_999_999));
   return prisma.store.create({
-    data: { gescode, name: `Magasin fictif ${gescode}`, banner: 'FRANPRIX', legalEntityId },
+    data: {
+      gescode,
+      name: `Magasin fictif ${gescode}`,
+      banner: 'FRANPRIX',
+      legalEntityId,
+      email: `magasin.${gescode}@example.test`,
+    },
   });
 }
 
@@ -124,19 +129,19 @@ export async function createStoreAccount(
   prisma: PrismaClient,
   store: { id: string; gescode: string; legalEntityId: string },
 ) {
-  const accessCode = generateStoreAccessCode();
+  const password = TEST_PASSWORD;
   const user = await prisma.user.create({
     data: {
       kind: 'STORE_ACCOUNT',
       login: store.gescode,
       role: 'STORE',
-      passwordHash: await hashSecret(accessCode),
-      secretRotatedAt: new Date(),
+      passwordHash: await hashSecret(password),
+      passwordChangedAt: new Date(),
       entityAccesses: { create: [{ legalEntityId: store.legalEntityId }] },
       storeAccesses: { create: [{ storeId: store.id }] },
     },
   });
-  return { user, gescode: store.gescode, accessCode };
+  return { user, gescode: store.gescode, password };
 }
 
 /** Code TOTP valide et jamais encore utilisé (pas suivant : toléré, et supérieur au dernier pas). */

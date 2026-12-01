@@ -27,8 +27,12 @@ et les retrouver par essais. **Ne jamais reprendre cette logique.** En productio
 - Réinitialisation : lien à usage unique, haché en base, expire vite, invalide les sessions ouvertes.
 - Blocage temporaire après échecs répétés (par compte **et** par adresse IP), réponses identiques que le compte
   existe ou non (pas d'énumération), délai de réponse constant.
-- Double authentification **TOTP** : obligatoire pour `ADMIN`, `DIRECTION`, `HQ_*` ; proposée pour les autres
-  (à confirmer). Codes de secours à usage unique.
+- Double authentification **TOTP** : **proposée à tous, imposée à personne** (décision de la DSI, décembre 2026).
+  Codes de secours à usage unique. Elle peut être réimposée sans changement de code (`MFA_REQUIRED_ROLES`,
+  `MFA_REQUIRED_MULTI_ENTITY`). Risque résiduel accepté : un compte administrateur ou transverse n'est protégé que
+  par son mot de passe ; recommandation maintenue de l'activer au moins pour l'administrateur.
+- **Mot de passe oublié** pour tous les comptes : adresse e-mail (personne) ou Gescode (magasin), lien à usage
+  unique de 30 minutes envoyé à l'adresse de la personne ou du magasin ; même réponse que le compte existe ou non.
 - Sessions : cookie `HttpOnly`, `Secure`, `SameSite=Lax`, identifiant aléatoire opaque, stockage serveur,
   expiration par inactivité et durée maximale, rotation à la connexion, fermeture à la désactivation du compte.
 - Protection CSRF sur toutes les requêtes qui modifient des données. En-têtes de sécurité (CSP stricte, HSTS,
@@ -39,19 +43,24 @@ et les retrouver par essais. **Ne jamais reprendre cette logique.** En productio
 
 ## Comptes magasin partagés (décision de l'entreprise)
 
-Chaque magasin dispose d'**un compte partagé** : identifiant = Gescode (non secret), secret = code d'accès. C'est un
+Chaque magasin dispose d'**un compte partagé** : identifiant = Gescode (non secret), secret = **mot de passe choisi
+par le magasin** (décision de la DSI, décembre 2026, qui remplace le code d'accès généré par le serveur). C'est un
 choix de simplicité d'usage ; il réduit la traçabilité individuelle, donc les garde-fous suivants sont obligatoires.
 
-- **Code robuste** : généré par le serveur, 12 caractères minimum, alphabet sans caractères ambigus. Les codes
-  de 6 caractères du prototype sont **insuffisants**. Stocké haché (Argon2id), jamais en clair, jamais renvoyé.
-- **Affichage unique** à la génération ; transmission par un canal convenu (pas de fichier Excel de codes qui
-  circule par mail). Prévoir un écran « générer un nouveau code » pour l'administrateur et le compte DRH.
-- **Renouvellement obligatoire** à chaque départ ou mutation d'une personne qui connaît le code, et en cas de
-  doute. L'ancien code cesse de fonctionner immédiatement et les sessions ouvertes sont fermées.
+- **Mot de passe robuste** : mêmes règles que pour les personnes (12 caractères minimum, refus des mots de passe
+  courants et de ceux qui contiennent le Gescode), stocké haché (Argon2id), jamais en clair, jamais renvoyé.
+- **Adresse e-mail du magasin obligatoire** (référentiel des magasins) : le lien d'activation, le lien « mot de
+  passe oublié » et le lien de réinitialisation y sont envoyés. Sans adresse, le compte ne peut être ni créé ni
+  réinitialisé. Aucun mot de passe ne circule par mail ou par fichier.
+- **Réinitialisation par l'administrateur ou le compte DRH** (« Réinitialiser le mot de passe ») à chaque départ ou
+  mutation d'une personne qui connaît le mot de passe, et en cas de doute : l'ancien cesse immédiatement, les
+  sessions ouvertes sont fermées, un lien part à l'adresse du magasin. Risque résiduel : une personne partie qui
+  aurait encore accès à la boîte du magasin pourrait recevoir ce lien ; l'accès à la boîte suit donc les mêmes
+  règles de départ.
 - **Anti-force brute** : limitation de débit par adresse IP **et** par magasin avec délais croissants. **Pas de
   blocage définitif** du compte (un attaquant pourrait bloquer un magasin) : alerte au siège après un nombre
   d'échecs, déblocage par l'administrateur ou le compte DRH.
-- **Pas de TOTP** sur ces comptes (partagés). Compensations : code long, sessions courtes (durée paramétrable,
+- **Pas de TOTP** sur ces comptes (partagés). Compensations : mot de passe long, sessions courtes (durée paramétrable,
   12 h maximum par défaut), déconnexion automatique après inactivité, journalisation de l'adresse IP et du
   navigateur à chaque connexion.
 - **Nom du déclarant obligatoire** : toute demande, déclaration ou visite déposée depuis un compte magasin exige

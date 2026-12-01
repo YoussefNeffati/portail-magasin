@@ -198,7 +198,7 @@ describeDb('authentification (intégration)', () => {
     it('donne aux comptes magasin des sessions courtes (30 min d’inactivité, 12 h maximum)', async () => {
       const store = await createStore(prisma, entityA.id);
       const account = await createStoreAccount(prisma, store);
-      await new TestClient(app).login(account.gescode, account.accessCode);
+      await new TestClient(app).login(account.gescode, account.password);
       const session = await prisma.session.findFirstOrThrow({ where: { userId: account.user.id } });
       expect(session.idleTimeoutMinutes).toBe(30);
       expect(session.expiresAt.getTime() - session.createdAt.getTime()).toBeLessThanOrEqual(
@@ -252,12 +252,60 @@ describeDb('authentification (intégration)', () => {
   });
 
   describe('double authentification', () => {
-    it('impose l’enrôlement aux rôles concernés avant tout accès', async () => {
-      const { email, user } = await createPerson(prisma, {
+    // Décision de la DSI : imposée à personne par défaut, réimposable par réglage.
+    let strict: FastifyInstance;
+    beforeAll(async () => {
+      strict = await testApp({
+        mailbox,
+        config: testConfig({ MFA_REQUIRED_ROLES: 'HQ_TECH', MFA_REQUIRED_MULTI_ENTITY: 'true' }),
+      });
+    });
+    afterAll(async () => {
+      await strict.close();
+    });
+
+    it('par défaut, aucune double authentification imposée, même au siège ou multi-entités', async () => {
+      for (const options of [
+        { role: 'ADMIN' as const, legalEntityIds: [entityA.id, entityB.id] },
+        { role: 'HQ_TECH' as const, legalEntityIds: [entityA.id] },
+        { role: 'MRDR' as const, legalEntityIds: [entityA.id, entityB.id] },
+      ]) {
+        const { email } = await createPerson(prisma, options);
+        const client = new TestClient(app);
+        expect((await client.login(email, TEST_PASSWORD)).json()).toEqual({ stage: 'ACTIVE' });
+        await client.refreshCsrf();
+        const session = await client.get('/auth/session');
+        expect(session.json<{ user: { mfaRequired: boolean } }>().user.mfaRequired).toBe(false);
+      }
+    });
+
+    it('elle reste proposée : un compte peut l’activer de lui-même', async () => {
+      const { email } = await createPerson(prisma, {
         role: 'HQ_TECH',
         legalEntityIds: [entityA.id],
       });
       const client = new TestClient(app);
+      await client.login(email, TEST_PASSWORD);
+      await client.refreshCsrf();
+      const enrollment = await client.post('/auth/mfa/enrollment');
+      expect(enrollment.statusCode).toBe(200);
+      const { manualKey } = enrollment.json<{ manualKey: string }>();
+      const confirmed = await client.post('/auth/mfa/enrollment/confirm', {
+        code: nextTotp(manualKey, 0),
+      });
+      expect(confirmed.statusCode).toBe(200);
+      // Une fois activée, elle est demandée à chaque connexion.
+      expect((await new TestClient(app).login(email, TEST_PASSWORD)).json()).toEqual({
+        stage: 'MFA_REQUIRED',
+      });
+    });
+
+    it('réimposée par réglage : enrôlement exigé avant tout accès', async () => {
+      const { email, user } = await createPerson(prisma, {
+        role: 'HQ_TECH',
+        legalEntityIds: [entityA.id],
+      });
+      const client = new TestClient(strict);
       const login = await client.login(email, TEST_PASSWORD);
       expect(login.json()).toEqual({ stage: 'MFA_ENROLLMENT_REQUIRED' });
       const blocked = await client.get('/stores');
@@ -289,12 +337,12 @@ describeDb('authentification (intégration)', () => {
       expect(codes.every((code) => !backupCodes.includes(code.codeHash))).toBe(true);
     });
 
-    it('impose la double authentification à un profil multi-entités même hors liste de rôles', async () => {
+    it('réimposée aux profils multi-entités par réglage, même hors liste de rôles', async () => {
       const { email } = await createPerson(prisma, {
         role: 'MRDR',
         legalEntityIds: [entityA.id, entityB.id],
       });
-      expect((await new TestClient(app).login(email, TEST_PASSWORD)).json()).toEqual({
+      expect((await new TestClient(strict).login(email, TEST_PASSWORD)).json()).toEqual({
         stage: 'MFA_ENROLLMENT_REQUIRED',
       });
     });
@@ -353,7 +401,7 @@ describeDb('authentification (intégration)', () => {
       const store = await createStore(prisma, entityA.id);
       const account = await createStoreAccount(prisma, store);
       const client = new TestClient(app);
-      expect((await client.login(account.gescode, account.accessCode)).json()).toEqual({
+      expect((await client.login(account.gescode, account.password)).json()).toEqual({
         stage: 'ACTIVE',
       });
       expect((await client.post('/auth/mfa/enrollment')).statusCode).toBe(403);
@@ -431,12 +479,12 @@ describeDb('authentification (intégration)', () => {
       const request = await app.inject({
         method: 'POST',
         url: '/auth/password-reset/request',
-        payload: { email },
+        payload: { identifier: email },
       });
       const unknown = await app.inject({
         method: 'POST',
         url: '/auth/password-reset/request',
-        payload: { email: 'personne@example.test' },
+        payload: { identifier: 'personne@example.test' },
       });
       expect(request.statusCode).toBe(202);
       expect(unknown.body).toBe(request.body);
@@ -461,9 +509,94 @@ describeDb('authentification (intégration)', () => {
       expect(again.statusCode).toBe(400);
     });
 
+    it('mot de passe oublié d’un compte magasin : Gescode saisi, lien à l’adresse du magasin', async () => {
+      const store = await createStore(prisma, entityA.id);
+      const account = await createStoreAccount(prisma, store);
+      const shop = new TestClient(app);
+      await shop.loginFully(account.gescode, account.password);
+      const request = await app.inject({
+        method: 'POST',
+        url: '/auth/password-reset/request',
+        payload: { identifier: ` ${account.gescode} ` },
+      });
+      const unknown = await app.inject({
+        method: 'POST',
+        url: '/auth/password-reset/request',
+        payload: { identifier: '000000001' },
+      });
+      expect(request.statusCode).toBe(202);
+      expect(unknown.body).toBe(request.body);
+      const mail = mailbox.lastTo(store.email ?? '');
+      expect(mail?.text).toContain(account.gescode);
+      const token = mailbox.linkTokenTo(store.email ?? '') ?? '';
+      // Mêmes règles que pour une personne : mot de passe courant ou contenant le Gescode refusé.
+      const weak = await app.inject({
+        method: 'POST',
+        url: '/auth/password-reset/confirm',
+        payload: { token, password: `magasin ${account.gescode} fictif` },
+      });
+      expect(weak.statusCode).toBe(400);
+      const confirm = await app.inject({
+        method: 'POST',
+        url: '/auth/password-reset/confirm',
+        payload: { token, password: 'phrase choisie par le magasin' },
+      });
+      expect(confirm.statusCode).toBe(204);
+      expect((await shop.get('/stores')).statusCode).toBe(401);
+      expect(
+        (await new TestClient(app).login(account.gescode, 'phrase choisie par le magasin'))
+          .statusCode,
+      ).toBe(200);
+    });
+
+    it('magasin sans e-mail : même réponse, aucun envoi, demande tracée', async () => {
+      const store = await createStore(prisma, entityA.id);
+      await prisma.store.update({ where: { id: store.id }, data: { email: null } });
+      const account = await createStoreAccount(prisma, store);
+      const before = mailbox.sent.length;
+      const response = await app.inject({
+        method: 'POST',
+        url: '/auth/password-reset/request',
+        payload: { identifier: account.gescode },
+      });
+      expect(response.statusCode).toBe(202);
+      expect(mailbox.sent.length).toBe(before);
+      expect(
+        await prisma.auditLog.count({
+          where: {
+            action: 'auth.password_reset.requested',
+            outcome: 'FAILURE',
+            actorUserId: account.user.id,
+          },
+        }),
+      ).toBe(1);
+    });
+
+    it('un compte magasin change son mot de passe en donnant l’actuel', async () => {
+      const store = await createStore(prisma, entityA.id);
+      const account = await createStoreAccount(prisma, store);
+      const shop = new TestClient(app);
+      await shop.loginFully(account.gescode, account.password);
+      expect(
+        (
+          await shop.post('/auth/password', {
+            currentPassword: account.password,
+            newPassword: 'nouvelle phrase du magasin',
+          })
+        ).statusCode,
+      ).toBe(204);
+      expect(
+        (await new TestClient(app).login(account.gescode, 'nouvelle phrase du magasin')).statusCode,
+      ).toBe(200);
+    });
+
     it('un lien de réinitialisation ne sert pas à activer (et inversement)', async () => {
       const { email } = await createPerson(prisma, { role: 'MRDR', legalEntityIds: [entityA.id] });
-      await app.inject({ method: 'POST', url: '/auth/password-reset/request', payload: { email } });
+      await app.inject({
+        method: 'POST',
+        url: '/auth/password-reset/request',
+        payload: { identifier: email },
+      });
       const token = mailbox.linkTokenTo(email) ?? '';
       const response = await app.inject({
         method: 'POST',
@@ -510,36 +643,37 @@ describeDb('authentification (intégration)', () => {
         await prisma.loginThrottle.deleteMany({
           where: { key: `account:${sha256(account.gescode)}` },
         });
-        await new TestClient(app).login(account.gescode, 'MAUVAIS-CODE-FICTIF');
+        await new TestClient(app).login(account.gescode, 'mauvais mot de passe fictif');
       }
       const alert = mailbox.sent.find((mail) =>
         mail.text.includes(`compte magasin ${account.gescode}`),
       );
       expect(alert).toBeDefined();
-      expect(alert?.text).not.toMatch(/code d.accès\s*:/i);
+      expect(alert?.text).not.toContain(account.password);
 
-      // Le blocage est temporaire : une fois le délai passé, le bon code fonctionne.
+      // Le blocage est temporaire : une fois le délai passé, le bon mot de passe fonctionne.
       await prisma.loginThrottle.updateMany({
         where: { key: `account:${sha256(account.gescode)}` },
         data: { blockedUntil: new Date(Date.now() - 1000) },
       });
-      expect(
-        (await new TestClient(app).login(account.gescode, account.accessCode)).statusCode,
-      ).toBe(200);
+      expect((await new TestClient(app).login(account.gescode, account.password)).statusCode).toBe(
+        200,
+      );
       const user = await prisma.user.findUniqueOrThrow({ where: { id: account.user.id } });
       expect(user.isActive).toBe(true);
       expect(user.failedAttempts).toBe(0);
     });
 
-    it('accepte le code saisi avec tirets et minuscules', async () => {
+    it('mot de passe du magasin vérifié à l’identique (casse comprise), Gescode sans espaces', async () => {
       const store = await createStore(prisma, entityA.id);
       const account = await createStoreAccount(prisma, store);
-      const typed =
-        account.accessCode
-          .toLowerCase()
-          .match(/.{1,4}/g)
-          ?.join('-') ?? '';
-      expect((await new TestClient(app).login(account.gescode, typed)).statusCode).toBe(200);
+      expect(
+        (await new TestClient(app).login(account.gescode, account.password.toUpperCase()))
+          .statusCode,
+      ).toBe(401);
+      expect(
+        (await new TestClient(app).login(` ${account.gescode} `, account.password)).statusCode,
+      ).toBe(200);
     });
   });
 

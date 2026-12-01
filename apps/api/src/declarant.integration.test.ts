@@ -42,7 +42,7 @@ describeDb('nom du déclarant (intégration)', () => {
     const shop = await createStore(prisma, entity.id);
     const account = await createStoreAccount(prisma, shop);
     store = new TestClient(app);
-    await store.loginFully(account.gescode, account.accessCode);
+    await store.loginFully(account.gescode, account.password);
     const mr = await createPerson(prisma, { role: 'MRDR', legalEntityIds: [entity.id] });
     person = new TestClient(app);
     await person.loginFully(mr.email, TEST_PASSWORD);

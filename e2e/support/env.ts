@@ -15,7 +15,3 @@ export const E2E_STORAGE_DIR = fileURLToPath(
 );
 /** Clé factice, propre aux tests de bout en bout. */
 export const E2E_SECRET_KEY = Buffer.alloc(32, 5).toString('base64');
-/** Codes des comptes magasin, lus dans la sortie du seed (affichés une seule fois, jamais versionnés). */
-export const E2E_STORE_CODES_FILE = fileURLToPath(
-  new URL('../../test-results/e2e-store-codes.json', import.meta.url),
-);

@@ -1,11 +1,10 @@
 import { createUserResponseSchema, type CreateUserRequest } from '@portail/shared';
 import { useState, type SubmitEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { ApiClientError, api, errorMessage } from '../../api/client';
 import { useAuth } from '../../auth/auth-context';
 import { Alert } from '../../components/Alert';
 import { Field } from '../../components/Field';
-import { OneTimeSecret } from '../../components/OneTimeSecret';
 import { AttachmentFields, type Attachments } from './AttachmentFields';
 import { useReferentials } from './referentials';
 
@@ -26,7 +25,6 @@ export function UserCreatePage() {
   });
   const [storeId, setStoreId] = useState('');
   const [error, setError] = useState<ApiClientError | string>();
-  const [created, setCreated] = useState<{ id: string; accessCode: string }>();
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,31 +48,10 @@ export function UserCreatePage() {
         body,
         schema: createUserResponseSchema,
       });
-      if (result.accessCode) {
-        setCreated({ id: result.user.id, accessCode: result.accessCode });
-      } else {
-        void navigate(`/admin/utilisateurs/${result.user.id}`, { state: { created: true } });
-      }
+      void navigate(`/admin/utilisateurs/${result.user.id}`, { state: { created: true } });
     } catch (caught) {
       setError(caught instanceof ApiClientError ? caught : errorMessage(caught));
     }
-  }
-
-  if (created) {
-    return (
-      <section aria-labelledby="titre-creation" className="page page-narrow">
-        <h1 id="titre-creation">Compte magasin créé</h1>
-        <div className="card form">
-          <OneTimeSecret label="Code d’accès du magasin :" values={[created.accessCode]} />
-          <p className="hint">
-            Transmettez-le par le canal convenu, jamais par un fichier envoyé par e-mail.
-          </p>
-          <Link className="button-primary button-link" to={`/admin/utilisateurs/${created.id}`}>
-            Voir le compte
-          </Link>
-        </div>
-      </section>
-    );
   }
 
   const fieldError = (path: string) =>
@@ -168,7 +145,8 @@ export function UserCreatePage() {
               ))}
             </select>
             <p className="hint">
-              Le code d’accès est généré par le serveur et affiché une seule fois.
+              Un lien pour choisir le mot de passe part à l’adresse e-mail du magasin (référentiel
+              des magasins).
             </p>
           </div>
         )}
