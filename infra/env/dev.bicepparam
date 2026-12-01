@@ -10,8 +10,8 @@ param planSku = 'B1'
 param useSlot = false
 param graphDefaultSender = 'portail-dev@example.test'
 param graphAllowedSenders = 'portail-dev@example.test'
-// Aucun antivirus réel n'est encore branché (F3) : acceptable uniquement sur données fictives.
-param allowSimulatedMalwareScanner = true
+// Antivirus réel (Defender for Storage) aussi hors production : la simulation n'est pas acceptée.
+param allowSimulatedMalwareScanner = false
 
 param postgresSku = 'Standard_B1ms'
 param postgresTier = 'Burstable'

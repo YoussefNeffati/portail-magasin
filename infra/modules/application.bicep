@@ -15,6 +15,7 @@ param baseUrl string
 param keyVaultUri string
 param blobEndpoint string
 param blobContainer string
+param scanContainer string
 param postgresHost string
 param databaseName string
 param graphDefaultSender string
@@ -33,7 +34,7 @@ param appSubnetId string = ''
 param allowedIpRanges array = []
 
 var siteName = '${prefix}-app'
-// Utilisateur PostgreSQL = nom de l'identité managée (créé par infra/scripts/postgres-roles.sql).
+// Utilisateur PostgreSQL = nom de l'identité managée, administratrice Entra du serveur (postgres.bicep).
 var dbUser = identityName
 
 // Réglages de l'application : aucune valeur secrète en clair (références Key Vault).
@@ -58,12 +59,17 @@ var settings = {
   GRAPH_ALLOWED_SENDERS: graphAllowedSenders
   OPS_ALERT_EMAILS: opsAlertEmails
   ALLOW_SIMULATED_MALWARE_SCANNER: allowSimulatedMalwareScanner ? 'true' : 'false'
+  // Antivirus réel sur tous les environnements Azure (F3) : Defender for Storage.
+  MALWARE_SCANNER: 'defender'
+  DEFENDER_SCAN_CONTAINER: scanContainer
   AUTH_SECRET_KEY: '@Microsoft.KeyVault(SecretUri=${keyVaultUri}secrets/auth-secret-key/)'
   METRICS_TOKEN: '@Microsoft.KeyVault(SecretUri=${keyVaultUri}secrets/metrics-token/)'
   APPLICATIONINSIGHTS_CONNECTION_STRING: insightsConnectionString
   APPLICATIONINSIGHTS_AUTHENTICATION_STRING: 'Authorization=AAD'
   // Le paquet est déjà construit (infra/scripts/paquet.sh) : aucune construction sur le serveur.
   SCM_DO_BUILD_DURING_DEPLOYMENT: 'false'
+  // Premier démarrage : création de la base, migrations et, sur dev, données de démonstration.
+  WEBSITES_CONTAINER_START_TIME_LIMIT: '1200'
   WEBSITE_RUN_FROM_PACKAGE: '1'
 }
 

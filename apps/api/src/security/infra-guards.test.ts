@@ -9,7 +9,10 @@ import { describe, expect, it } from 'vitest';
  */
 const INFRA = fileURLToPath(new URL('../../../../infra', import.meta.url));
 const read = (path: string) => readFileSync(join(INFRA, path), 'utf8');
-const envFiles = readdirSync(join(INFRA, 'env')).filter((name) => name.endsWith('.bicepparam'));
+// Modèles versionnés seulement (les copies locales remplies, *.local.bicepparam, sont ignorées par Git).
+const envFiles = readdirSync(join(INFRA, 'env')).filter(
+  (name) => name.endsWith('.bicepparam') && !name.endsWith('.local.bicepparam'),
+);
 const SECRET_NAME = /(secret|password|motdepasse|token|apikey|connection|key\b)/i;
 
 /** Valeurs `param nom = valeur` d'un fichier de paramètres. */
@@ -62,14 +65,34 @@ describe('infrastructure en code', () => {
     );
   });
 
-  it('production : réseau privé, antivirus réel exigé, sauvegardes et domaine', () => {
+  it('production : réseau privé, antivirus réel exigé, sauvegardes ; domaine vide ou valide', () => {
     const prod = params('prod.bicepparam');
     expect(prod.get('privateNetwork')).toBe('true');
     expect(prod.get('allowSimulatedMalwareScanner')).toBe('false');
     expect(prod.get('geoRedundantBackup')).toBe('true');
     expect(Number(prod.get('backupRetentionDays'))).toBeGreaterThanOrEqual(30);
     expect(prod.get('useSlot')).toBe('true');
-    expect(prod.get('customDomain')).toMatch(/^'[a-z0-9.-]+'$/);
+    // Vide au premier déploiement (adresse Azure en HTTPS), domaine ajouté ensuite.
+    expect(prod.get('customDomain')).toMatch(/^'([a-z0-9-]+(\.[a-z0-9-]+)+)?'$/);
+  });
+
+  it('antivirus réel partout : Defender for Storage, verdict lu dans le seul conteneur d’analyse', () => {
+    for (const file of envFiles)
+      expect(params(file).get('allowSimulatedMalwareScanner'), file).toBe('false');
+    const storage = read('modules/stockage.bicep');
+    expect(storage).toMatch(/defenderForStorageSettings/);
+    expect(storage).toMatch(/malwareScanning: \{ onUpload: \{ isEnabled: true/);
+    expect(storage).toMatch(/prefixMatch: \['analyse\/'\]/);
+    expect(read('modules/application.bicep')).toMatch(/MALWARE_SCANNER: 'defender'/);
+    // Le rôle « Owner » des données est limité au conteneur d'analyse.
+    expect(read('modules/roles.bicep')).toMatch(/scope: scanContainer/);
+  });
+
+  it('PostgreSQL : aucune étape manuelle ; l’identité de l’application est administratrice Entra', () => {
+    const postgres = read('modules/postgres.bicep');
+    expect(postgres).toMatch(/principalType: 'ServicePrincipal'/);
+    expect(postgres).not.toMatch(/flexibleServers\/databases/);
+    expect(read('scripts/deployer.sh')).not.toMatch(/psql/);
   });
 
   it('stockage et coffre : aucune clé partagée, aucun accès public anonyme, purge interdite', () => {

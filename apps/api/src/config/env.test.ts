@@ -84,6 +84,22 @@ describe('loadConfig', () => {
       ).toThrow(/ALLOW_SIMULATED_MALWARE_SCANNER/);
     });
 
+    it('accepte Defender for Storage sans dérogation, avec un compte de stockage', () => {
+      const defender = {
+        ...production,
+        ALLOW_SIMULATED_MALWARE_SCANNER: undefined,
+        MALWARE_SCANNER: 'defender',
+        BLOB_ACCOUNT_URL: 'https://compte.blob.core.windows.net/',
+        BLOB_CONTAINER: 'fichiers',
+      };
+      const config = loadConfig(defender);
+      expect(config.MALWARE_SCANNER).toBe('defender');
+      expect(config.DEFENDER_SCAN_CONTAINER).toBe('analyse');
+      expect(() => loadConfig({ ...defender, BLOB_ACCOUNT_URL: undefined })).toThrow(
+        /BLOB_ACCOUNT_URL/,
+      );
+    });
+
     it('ne fait confiance à aucun mandataire par défaut', () => {
       expect(loadConfig(production).TRUST_PROXY_HOPS).toBe(0);
     });

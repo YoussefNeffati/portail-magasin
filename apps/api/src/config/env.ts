@@ -124,6 +124,17 @@ const envSchema = z
       emptyAsUndefined,
       z.enum(['true', 'false']).default('false'),
     ),
+    /**
+     * Antivirus des pièces jointes : simulation (développement, tests) ou Microsoft Defender for
+     * Storage (Azure, analyse à l'envoi dans un conteneur d'analyse dédié du compte de stockage).
+     */
+    MALWARE_SCANNER: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['simulated', 'defender']).default('simulated'),
+    ),
+    DEFENDER_SCAN_CONTAINER: z.preprocess(emptyAsUndefined, z.string().default('analyse')),
+    /** Attente maximale du verdict de Defender avant de refuser le dépôt (« réessayez »). */
+    DEFENDER_SCAN_TIMEOUT_SECONDS: intSetting(60, 5, 600),
   })
   .superRefine((env, ctx) => {
     const requireWhen = (condition: boolean, keys: (keyof typeof env)[], reason: string) => {
@@ -164,18 +175,18 @@ const envSchema = z
           path: ['APP_BASE_URL'],
           message: 'doit être en https:// en production',
         });
-      if (env.ALLOW_SIMULATED_MALWARE_SCANNER !== 'true')
+      if (env.MALWARE_SCANNER === 'simulated' && env.ALLOW_SIMULATED_MALWARE_SCANNER !== 'true')
         ctx.addIssue({
           code: 'custom',
           path: ['ALLOW_SIMULATED_MALWARE_SCANNER'],
           message:
-            'aucun antivirus réel n’est branché (F3) : mettre true pour une recette sur données fictives uniquement',
+            'antivirus simulé : mettre MALWARE_SCANNER=defender, ou true pour des données fictives uniquement',
         });
     }
     requireWhen(
-      env.FILE_STORAGE === 'blob',
+      env.FILE_STORAGE === 'blob' || env.MALWARE_SCANNER === 'defender',
       ['BLOB_ACCOUNT_URL', 'BLOB_CONTAINER'],
-      'FILE_STORAGE=blob',
+      'FILE_STORAGE=blob ou MALWARE_SCANNER=defender',
     );
   });
 

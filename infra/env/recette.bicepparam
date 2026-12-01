@@ -9,7 +9,7 @@ param planSku = 'P1v3'
 param useSlot = true
 param graphDefaultSender = 'portail-recette@example.test'
 param graphAllowedSenders = 'portail-recette@example.test'
-param allowSimulatedMalwareScanner = true
+param allowSimulatedMalwareScanner = false
 
 param postgresSku = 'Standard_B2s'
 param postgresTier = 'Burstable'

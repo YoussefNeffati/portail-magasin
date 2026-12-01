@@ -109,3 +109,21 @@ Conséquences :
 - les essais prévus « en recette » (restauration, alerte, charge) se font, à défaut, sur la production avant la
   première donnée réelle ;
 - dev peut être effacé à tout moment : on n'y garde rien d'utile.
+
+## Révision : première mise en service en une journée (décembre 2026)
+
+Décisions du porteur du projet pour déployer dev et prod le même jour (`docs/exploitation/jour-j.md`) :
+
+- **Antivirus** : Microsoft Defender for Storage (analyse à l'envoi) sur tous les environnements, activé par
+  l'infrastructure. L'application dépose chaque pièce jointe dans un conteneur d'analyse dédié, lit le verdict
+  (étiquette d'index) et refuse tout ce qui n'est pas « aucune menace » ; le conteneur est purgé. Le rôle de
+  données « Owner », seul rôle intégré qui lit les étiquettes, est limité à ce conteneur. Lève UPL-1 et F3.
+- **PostgreSQL** : l'identité de l'application est **administratrice Entra** du serveur (dédié au portail) et crée
+  sa base au premier démarrage. Plus aucune étape manuelle depuis un poste, impossible en réseau privé. Contrepartie
+  acceptée : l'application a sur ce serveur des droits d'administration (création de bases et de rôles), sans être
+  superutilisateur.
+- **Domaine** : facultatif au premier déploiement ; la prod démarre sur son adresse Azure en HTTPS et le domaine
+  s'ajoute en relançant `deployer.sh`.
+- **Paramètres de l'entreprise** : saisis par `infra/scripts/preparer.sh` dans une copie locale non versionnée
+  (`infra/env/<env>.local.bicepparam`) ; `deployer.sh` refuse les valeurs d'exemple. Liaison GitHub et messagerie :
+  `configurer-github.sh`, `configurer-messagerie.sh`.

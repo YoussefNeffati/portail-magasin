@@ -2,20 +2,30 @@
 # Déploiement d'un environnement depuis zéro (ou mise à jour), en une procédure :
 #   1. infrastructure (Bicep, avec prévisualisation) ;
 #   2. secrets générés dans Key Vault s'ils n'existent pas (jamais affichés) ;
-#   3. rôle PostgreSQL de l'identité managée ;
-#   4. application (artefact infra/scripts/paquet.sh), dans l'emplacement de préproduction si
-#      l'environnement en a un, puis contrôle de santé et échange.
+#   3. application (artefact infra/scripts/paquet.sh), dans l'emplacement de préproduction si
+#      l'environnement en a un, puis contrôle de santé et échange. Au premier démarrage,
+#      l'application crée sa base et la migre (identité administratrice Entra du serveur).
 # Usage : ./infra/scripts/deployer.sh <dev|recette|prod> <groupe_de_ressources> [artefact.zip]
-# Prérequis : az (connecté, droits Contributeur et « Key Vault Secrets Officer » sur le groupe),
-# psql, openssl, jq. Voir docs/exploitation/deploiement.md.
+# Paramètres : infra/env/<env>.local.bicepparam (valeurs de l'entreprise, non versionné, créé par
+# infra/scripts/preparer.sh) s'il existe, sinon infra/env/<env>.bicepparam.
+# Prérequis : az (connecté, droits Contributeur, « User Access Administrator » et « Key Vault
+# Secrets Officer » sur le groupe), openssl, jq. Voir docs/exploitation/jour-j.md.
 set -euo pipefail
 
 ENV="${1:?environnement attendu : dev, recette ou prod}"
 RG="${2:?groupe de ressources attendu}"
 ZIP="${3:-}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-PARAMS="${ROOT}/infra/env/${ENV}.bicepparam"
+PARAMS="${ROOT}/infra/env/${ENV}.local.bicepparam"
+[ -f "${PARAMS}" ] || PARAMS="${ROOT}/infra/env/${ENV}.bicepparam"
 test -f "${PARAMS}" || { echo "Paramètres absents : ${PARAMS}" >&2; exit 2; }
+# Valeurs d'exemple restantes : le déploiement s'arrête avant de créer quoi que ce soit.
+if grep -Eq "a-fournir|00000000-0000-0000-0000-000000000000|example\.test" "${PARAMS}"; then
+  echo "Paramètres incomplets dans ${PARAMS} (valeurs « a-fournir » ou d'exemple)." >&2
+  echo "Lancer d'abord : ./infra/scripts/preparer.sh ${ENV}" >&2
+  exit 2
+fi
+echo "Paramètres : ${PARAMS}"
 
 echo "== 1. Infrastructure (${ENV}, ${RG})"
 az deployment group what-if --resource-group "${RG}" --template-file "${ROOT}/infra/main.bicep" \
@@ -30,8 +40,7 @@ OUTPUTS="$(az deployment group create --resource-group "${RG}" --name "portail-$
   --template-file "${ROOT}/infra/main.bicep" --parameters "${PARAMS}" \
   --query properties.outputs --output json)"
 out() { jq -r ".${1}.value" <<<"${OUTPUTS}"; }
-SITE="$(out siteName)"; VAULT="$(out keyVaultName)"; PG_HOST="$(out postgresHost)"
-DB_USER="$(out databaseUser)"; URL="$(out url)"
+SITE="$(out siteName)"; VAULT="$(out keyVaultName)"; URL="$(out url)"
 
 echo "== 2. Secrets (générés dans Key Vault, jamais affichés)"
 ensure_secret() {
@@ -50,24 +59,12 @@ if [ "${ENV}" = "dev" ]; then
   ensure_secret seed-demo-password "$(openssl rand -base64 24)"
 fi
 
-echo "== 3. Rôle PostgreSQL de l'identité managée"
-# Jeton de l'administrateur Entra ID connecté (az login), jamais écrit sur disque.
-PGPASSWORD="$(az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv)"
-export PGPASSWORD
-ADMIN="$(az account show --query user.name -o tsv)"
-psql "host=${PG_HOST} dbname=postgres user=${ADMIN} sslmode=require" -v ON_ERROR_STOP=1 \
-  -c "SELECT * FROM pgaadauth_create_principal('${DB_USER}', false, false)" 2>/dev/null ||
-  echo "  rôle ${DB_USER} déjà présent"
-psql "host=${PG_HOST} dbname=postgres user=${ADMIN} sslmode=require" -v ON_ERROR_STOP=1 \
-  -v identite="${DB_USER}" -f "${ROOT}/infra/scripts/postgres-roles.sql"
-unset PGPASSWORD
-
 if [ -z "${ZIP}" ]; then
   echo "Infrastructure prête : ${URL}. Déployer l'application avec la chaîne de déploiement."
   exit 0
 fi
 
-echo "== 4. Application"
+echo "== 3. Application"
 SLOT_ARGS=()
 if az webapp deployment slot list --resource-group "${RG}" --name "${SITE}" --query "[?name=='preprod']" -o tsv | grep -q .; then
   SLOT_ARGS=(--slot preprod)

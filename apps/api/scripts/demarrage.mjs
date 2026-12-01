@@ -6,6 +6,9 @@
 // - Avec DATABASE_AUTH=managed-identity, le mot de passe est un jeton Entra ID de l'identité
 //   managée, passé au seul processus de migration (jamais écrit ni journalisé).
 // - MIGRATE_ON_START=false désactive l'étape (instance supplémentaire, diagnostic).
+// - Sur Azure (DATABASE_AUTH=managed-identity), l'identité de l'application est administratrice
+//   Entra du serveur : au premier démarrage, elle crée sa base, dont elle devient propriétaire
+//   (aucune étape manuelle depuis un poste, même en réseau privé).
 // - Environnement dev seulement (données fictives) : la base est préparée avant les migrations
 //   (src/ops/dev-database.ts) : chargée si elle est vide, recréée si elle porte une migration
 //   absente de la version déployée (aperçu d'une PR non retenue) ou si DEMO_RESET_ON_START=true.
@@ -46,9 +49,31 @@ if (forceReset && environment !== 'dev') {
   process.exit(1);
 }
 
+/** Crée la base de l'URL si elle n'existe pas (nom simple uniquement, jamais d'interpolation libre). */
+async function ensureDatabase(url) {
+  const target = new URL(url);
+  const name = decodeURIComponent(target.pathname.replace(/^\//, ''));
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(name)) throw new Error('Nom de base invalide.');
+  const admin = new URL(url);
+  admin.pathname = '/postgres';
+  const { default: pg } = await import('pg');
+  const client = new pg.Client({ connectionString: admin.toString() });
+  await client.connect();
+  try {
+    const exists = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [name]);
+    if (exists.rowCount === 0) {
+      await client.query(`CREATE DATABASE "${name}" ENCODING 'UTF8'`);
+      process.stdout.write(`Base ${name} créée.\n`);
+    }
+  } finally {
+    await client.end();
+  }
+}
+
 let seedDemo = false;
 if (process.env.MIGRATE_ON_START !== 'false') {
   const databaseUrl = await databaseUrlForMigrations();
+  if (process.env.DATABASE_AUTH === 'managed-identity') await ensureDatabase(databaseUrl);
   if (environment === 'dev') {
     const { prepareDevDatabase } = await import(
       pathToFileURL(join(root, 'dist', 'base-dev.js')).href
