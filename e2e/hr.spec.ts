@@ -41,7 +41,10 @@ test('demande de sanction : dépôt magasin, compléments, convocation, entretie
   // 1. Le magasin dépose la demande.
   const store = await browser.newPage();
   await login(store, STORE, storeCode(STORE));
-  await store.getByRole('link', { name: 'RH' }).click();
+  await store
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'RH', exact: true })
+    .click();
   await store
     .getByRole('navigation', { name: 'RH' })
     .getByRole('link', { name: 'Nouvelle demande' })
@@ -71,7 +74,10 @@ test('demande de sanction : dépôt magasin, compléments, convocation, entretie
   await hr.getByLabel('Code à 6 chiffres').fill(totp(key));
   await hr.getByRole('button', { name: 'Activer' }).click();
   await hr.getByRole('link', { name: 'Continuer' }).click();
-  await hr.getByRole('link', { name: 'RH', exact: true }).click();
+  await hr
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'RH', exact: true })
+    .click();
   await hr.getByRole('link', { name: new RegExp(number) }).click();
   await expect(hr.getByText(EMPLOYEE_LAST_NAME, { exact: false })).toBeVisible();
   const step = async (action: string, fill?: () => Promise<void>) => {

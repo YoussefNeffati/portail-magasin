@@ -110,6 +110,20 @@ Toute table métier a `id`, `createdAt`, `updatedAt`. Les suppressions sont **lo
 - **SafetyCommissionAction** : action issue d'une commission de sécurité (échéance, statut, dernière mise à jour).
 - Statuts et transitions : `packages/shared/src/legal.ts` (matrice testée).
 
+## Contenus et pilotage (phase 7)
+
+- **ContentPage** : procédure, fiche ou page (espace `HR`, `LEGAL`, `TECHNICAL`, `IT`, `FINANCE` ou `GENERAL`,
+  identifiant unique par espace, enseigne facultative, statut « validé » ou « en attente de validation »), texte
+  Markdown rendu **assaini** à l'affichage. **ContentVersion** : versions immuables (déclencheur en base) ; un retour
+  arrière crée une nouvelle version.
+- **Document** : document versionné (DUERP par magasin, livrets, chartes, modèles), fichier dans le stockage,
+  empreinte SHA-256 ; téléchargement uniquement par **lien temporaire signé** lié à l'utilisateur.
+- **Training** (catalogue, initialisé depuis `docs/04`) et **StaffRequest** (demande de formation ou de
+  recrutement, avec déclarant, statut et réponse RH).
+- **Contact** : contacts utiles par catégorie et enseigne.
+- **RecentItem** (10 derniers éléments consultés par utilisateur) et **UserPreference** (préférences : notifications,
+  filtres mémorisés ; valeur JSON bornée).
+
 ## Transverses
 
 - **Colonnes de déclarant** (communes à tout dossier déposé par un magasin : demande d'intervention, écart de caisse,

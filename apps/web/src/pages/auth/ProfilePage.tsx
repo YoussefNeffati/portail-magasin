@@ -50,6 +50,9 @@ export function ProfilePage() {
   return (
     <section aria-labelledby="titre-profil" className="page">
       <h1 id="titre-profil">Mon compte</h1>
+      <p>
+        <Link to="/profil/notifications">Mes préférences de notification</Link>
+      </p>
       <div className="grid-2">
         <div className="card">
           <h2>Identité</h2>

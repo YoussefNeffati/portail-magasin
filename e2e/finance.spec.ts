@@ -35,7 +35,10 @@ test('flux financier : écart déclaré en magasin, suivi, audit validé avec pl
   // 1. Le magasin déclare un manque avec une pièce jointe.
   const store = await browser.newPage();
   await login(store, STORE, storeCode(STORE));
-  await store.getByRole('link', { name: 'Flux financier' }).click();
+  await store
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Flux financier', exact: true })
+    .click();
   await expect(store.getByRole('heading', { name: 'Déclarer un écart de caisse' })).toBeVisible();
   await store.getByLabel('Montant (€)').fill('23,40');
   await store.getByRole('radio', { name: 'Écart d’espèces à justifier' }).check();
@@ -64,7 +67,10 @@ test('flux financier : écart déclaré en magasin, suivi, audit validé avec pl
   await finance.getByLabel('Code à 6 chiffres').fill(totp(key));
   await finance.getByRole('button', { name: 'Activer' }).click();
   await finance.getByRole('link', { name: 'Continuer' }).click();
-  await finance.getByRole('link', { name: 'Flux financier' }).click();
+  await finance
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Flux financier', exact: true })
+    .click();
   await expect(finance.getByRole('heading', { level: 1, name: 'Écarts de caisse' })).toBeVisible();
   await finance.getByRole('link', { name: new RegExp(number) }).click();
   await expect(finance.getByRole('heading', { name: `Écart ${number}` })).toBeVisible();

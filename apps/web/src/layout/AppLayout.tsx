@@ -2,6 +2,7 @@ import { APP_NAME } from '@portail/shared';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../auth/auth-context';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { GlobalSearch } from '../pages/pilotage/Search';
 import { NotificationBell } from './NotificationBell';
 
 export function AppLayout() {
@@ -45,6 +46,12 @@ export function AppLayout() {
               {hasPermission('legal.declare', 'legal.view', 'legal.edit', 'legal.analytics') && (
                 <NavLink to="/juridique">Juridique</NavLink>
               )}
+              <NavLink to="/contenus">Procédures</NavLink>
+              <NavLink to="/documentation">Documents</NavLink>
+              <NavLink to="/formations">Formations</NavLink>
+              <NavLink to="/contacts-utiles">Contacts</NavLink>
+              <NavLink to="/calendrier">Calendrier</NavLink>
+              <NavLink to="/tableau-de-bord">Tableau de bord</NavLink>
               <NavLink to="/referentiels">Référentiels</NavLink>
               {hasPermission('users.manage', 'users.manage.limited') && (
                 <NavLink to="/admin/utilisateurs">Comptes</NavLink>
@@ -58,12 +65,16 @@ export function AppLayout() {
               )}
               {hasPermission('admin') && <NavLink to="/admin/parametres/rh">Paramètres RH</NavLink>}
               {hasPermission('admin') && <NavLink to="/admin/rh/droits">Droits RH</NavLink>}
+              {hasPermission('admin') && (
+                <NavLink to="/admin/parametres/notifications">Paramètres notifications</NavLink>
+              )}
               <NavLink to="/profil">Mon compte</NavLink>
             </>
           ) : (
             !session && <NavLink to="/connexion">Connexion</NavLink>
           )}
         </nav>
+        {active && <GlobalSearch />}
         {active && <NotificationBell />}
         {session && (
           <button

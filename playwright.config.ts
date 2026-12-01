@@ -5,6 +5,7 @@ import {
   E2E_MAIL_DIR,
   E2E_PORT,
   E2E_SECRET_KEY,
+  E2E_STORAGE_DIR,
 } from './e2e/support/env';
 
 /**
@@ -49,6 +50,7 @@ export default defineConfig({
       AUTH_SECRET_KEY: E2E_SECRET_KEY,
       MAIL_PROVIDER: 'file',
       MAIL_FILE_PATH: E2E_MAIL_DIR,
+      FILE_STORAGE_PATH: E2E_STORAGE_DIR,
     },
   },
 });

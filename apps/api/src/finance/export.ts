@@ -8,49 +8,18 @@ import {
   type FinanceAuditSummary,
   type SafeFundSummary,
 } from '@portail/shared';
-import ExcelJS from 'exceljs';
-import { addNativeCharts, type ChartSpec } from '../documents/xlsx-charts.js';
+import type ExcelJS from 'exceljs';
+import { EXCEL_FORMATS, exportWorkbook } from '../documents/export-kit.js';
+import type { ChartSpec } from '../documents/xlsx-charts.js';
 
-const HEADER_FILL: ExcelJS.Fill = {
-  type: 'pattern',
-  pattern: 'solid',
-  fgColor: { argb: 'FF1D4F7A' },
-};
-const EUROS = '#,##0.00 "€";[Red]-#,##0.00 "€"';
-const PERCENT = '0.0 %';
+const EUROS = EXCEL_FORMATS.euros;
+const PERCENT = EXCEL_FORMATS.percent;
 
 /** Montant en euros pour une cellule : l'entier en centimes reste la source exacte. */
 const euros = (cents: number) => cents / 100;
 
-function sheet(
-  workbook: ExcelJS.Workbook,
-  name: string,
-  columns: readonly { header: string; width?: number; format?: string }[],
-) {
-  const ws = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
-  ws.columns = columns.map((column) => ({
-    header: column.header,
-    width: column.width ?? 18,
-    ...(column.format ? { style: { numFmt: column.format } } : {}),
-  }));
-  const header = ws.getRow(1);
-  header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  header.fill = HEADER_FILL;
-  header.alignment = { vertical: 'middle', wrapText: true };
-  header.height = 30;
-  return ws;
-}
-
-function finish(ws: ExcelJS.Worksheet, columns: number): void {
-  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns } };
-}
-
-function newWorkbook(): ExcelJS.Workbook {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Portail magasin';
-  workbook.created = new Date();
-  return workbook;
-}
+const finance = (title: string, scopeLabel?: string) =>
+  exportWorkbook({ title, space: 'FINANCE', scopeLabel });
 
 /** Tableau de synthèse « libellé / nombre / montant » ; renvoie la plage utile pour un graphique. */
 function statBlock(
@@ -60,7 +29,7 @@ function statBlock(
   rows: readonly DiscrepancyStatRow[],
 ): { first: number; last: number; next: number } {
   ws.getCell(startRow, 1).value = title;
-  ws.getCell(startRow, 1).font = { bold: true, size: 12, color: { argb: 'FF1D4F7A' } };
+  ws.getCell(startRow, 1).font = { bold: true, size: 12 };
   const header = ws.getRow(startRow + 1);
   header.values = ['', 'Nombre', 'Montant cumulé', 'Excédents', 'Manques'];
   header.font = { bold: true };
@@ -83,9 +52,10 @@ function statBlock(
 export async function buildDiscrepanciesWorkbook(
   items: readonly DiscrepancyDto[],
   stats: DiscrepancyStats,
+  scopeLabel?: string,
 ): Promise<Buffer> {
-  const workbook = newWorkbook();
-  const list = sheet(workbook, 'Écarts', [
+  const book = finance('Écarts de caisse', scopeLabel);
+  const list = book.listSheet('Écarts', [
     { header: 'Numéro', width: 14 },
     { header: 'Date', width: 12 },
     { header: 'Gescode', width: 10 },
@@ -112,15 +82,15 @@ export async function buildDiscrepanciesWorkbook(
       item.attachments.length,
       item.mailStatus === 'SENT' ? 'Envoyé' : item.mailStatus === 'FAILED' ? 'Échec' : 'En file',
     ]);
-    row.getCell(2).numFmt = 'dd/mm/yyyy';
+    row.getCell(2).numFmt = EXCEL_FORMATS.date;
     if (item.amountCents < 0) row.getCell(5).font = { color: { argb: 'FFB91C1C' } };
   }
-  finish(list, 11);
 
-  const summary = workbook.addWorksheet('Synthèse');
-  summary.columns = [{ width: 36 }, { width: 10 }, { width: 16 }, { width: 14 }, { width: 14 }];
-  summary.getCell(1, 1).value = 'Écarts de caisse – synthèse';
-  summary.getCell(1, 1).font = { bold: true, size: 14 };
+  const summary = book.summarySheet(
+    'Synthèse',
+    'Écarts de caisse – synthèse',
+    [36, 10, 16, 14, 14],
+  );
   summary.getRow(2).values = ['Écarts', stats.count];
   summary.getRow(3).values = ['Montant cumulé', euros(stats.totalCents)];
   summary.getRow(4).values = ['Excédents', euros(stats.positiveCents)];
@@ -161,12 +131,15 @@ export async function buildDiscrepanciesWorkbook(
       anchor: { col: 6, row: 16, width: 8, height: 16 },
     },
   ];
-  return addNativeCharts(Buffer.from(await workbook.xlsx.writeBuffer()), charts);
+  return book.finalize(charts);
 }
 
-export async function buildSafeFundsWorkbook(items: readonly SafeFundSummary[]): Promise<Buffer> {
-  const workbook = newWorkbook();
-  const ws = sheet(workbook, 'Fonds de coffre', [
+export async function buildSafeFundsWorkbook(
+  items: readonly SafeFundSummary[],
+  scopeLabel?: string,
+): Promise<Buffer> {
+  const book = finance('Fonds de coffre', scopeLabel);
+  const ws = book.listSheet('Fonds de coffre', [
     { header: 'Année', width: 8 },
     { header: 'Gescode', width: 10 },
     { header: 'Magasin', width: 26 },
@@ -189,17 +162,17 @@ export async function buildSafeFundsWorkbook(items: readonly SafeFundSummary[]):
     ]);
     if ((item.gapCents ?? 0) < 0) row.getCell(6).font = { color: { argb: 'FFB91C1C' } };
   }
-  finish(ws, 8);
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  return book.finalize();
 }
 
 export async function buildAuditsWorkbook(
   items: readonly FinanceAuditSummary[],
   stats: FinanceAuditStats,
   groupLabel: string,
+  scopeLabel?: string,
 ): Promise<Buffer> {
-  const workbook = newWorkbook();
-  const list = sheet(workbook, 'Audits', [
+  const book = finance('Audits de magasin', scopeLabel);
+  const list = book.listSheet('Audits', [
     { header: 'Numéro', width: 14 },
     { header: 'Date', width: 12 },
     { header: 'Gescode', width: 10 },
@@ -214,9 +187,9 @@ export async function buildAuditsWorkbook(
     { header: 'Modèle', width: 30 },
   ]);
   const levelColor = {
-    SATISFACTORY: 'FFD7F2DD',
-    TO_IMPROVE: 'FFFFF1C2',
-    UNSATISFACTORY: 'FFFDE2E1',
+    SATISFACTORY: 'D7F2DD',
+    TO_IMPROVE: 'FFF1C2',
+    UNSATISFACTORY: 'FDE2E1',
   };
   for (const item of items) {
     const row = list.addRow([
@@ -233,20 +206,11 @@ export async function buildAuditsWorkbook(
       item.overdueActions ?? null,
       `${item.modelName} (v${String(item.modelVersion)})`,
     ]);
-    row.getCell(2).numFmt = 'dd/mm/yyyy';
-    if (item.level)
-      row.getCell(8).fill = {
-        type: 'pattern',
-        pattern: 'solid',
-        fgColor: { argb: levelColor[item.level] },
-      };
+    row.getCell(2).numFmt = EXCEL_FORMATS.date;
+    if (item.level) row.getCell(8).fill = book.fill(levelColor[item.level]);
   }
-  finish(list, 12);
 
-  const summary = workbook.addWorksheet('Synthèse');
-  summary.columns = [{ width: 36 }, { width: 12 }, { width: 14 }];
-  summary.getCell(1, 1).value = 'Audits de magasin – synthèse';
-  summary.getCell(1, 1).font = { bold: true, size: 14 };
+  const summary = book.summarySheet('Synthèse', 'Audits de magasin – synthèse', [36, 12, 14]);
   summary.getRow(2).values = ['Audits validés', stats.count];
   summary.getRow(3).values = [
     'Score moyen',
@@ -272,16 +236,15 @@ export async function buildAuditsWorkbook(
   });
   const groupLast = Math.max(groupStart + 1, groupStart + stats.byGroup.length);
 
-  const items2 = sheet(workbook, 'Non-conformités', [
+  const items2 = book.listSheet('Non-conformités', [
     { header: 'Item', width: 60 },
     { header: 'Critique', width: 10 },
     { header: 'Audits non conformes', width: 14 },
   ]);
   for (const row of stats.topNonCompliant)
     items2.addRow([row.label, row.critical ? 'Oui' : 'Non', row.count]);
-  finish(items2, 3);
 
-  const late = sheet(workbook, 'Plans en retard', [
+  const late = book.listSheet('Plans en retard', [
     { header: 'Audit', width: 14 },
     { header: 'Magasin', width: 26 },
     { header: 'Action', width: 50 },
@@ -298,11 +261,10 @@ export async function buildAuditsWorkbook(
       { HIGH: 'Haute', MEDIUM: 'Moyenne', LOW: 'Basse' }[plan.priority],
       new Date(`${plan.dueDate}T00:00:00Z`),
     ]);
-    row.getCell(6).numFmt = 'dd/mm/yyyy';
+    row.getCell(6).numFmt = EXCEL_FORMATS.date;
   }
-  finish(late, 6);
 
-  return addNativeCharts(Buffer.from(await workbook.xlsx.writeBuffer()), [
+  return book.finalize([
     {
       sheet: 'Synthèse',
       title: 'Audits par niveau',

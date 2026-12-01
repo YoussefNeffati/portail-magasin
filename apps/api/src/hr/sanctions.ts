@@ -20,6 +20,7 @@ import type { z } from 'zod';
 import { generateStorageKey } from '../adapters/index.js';
 import { declarantColumns, type DeclarantColumns } from '../declarant.js';
 import { AppError } from '../errors.js';
+import { perimeterFilters } from '../stats/perimeter.js';
 import { dayDate, isoDay, nextNumber, todayInParis } from '../finance/numbers.js';
 import type { Prisma, SanctionStatus } from '../generated/prisma/client.js';
 import { displayName, MAX_ATTACHMENT_BYTES, sha256Hex, sniffType } from '../interventions/files.js';
@@ -63,11 +64,8 @@ export function sanctionWhere(
   const and: Prisma.DisciplinaryRequestWhereInput[] = [base];
   if (query.from) and.push({ createdAt: { gte: dayDate(query.from) } });
   if (query.to) and.push({ createdAt: { lt: new Date(dayDate(query.to).getTime() + 86_400_000) } });
-  if (query.storeIds?.length) and.push({ storeId: { in: query.storeIds } });
-  if (query.banner) and.push({ store: { banner: query.banner } });
-  if (query.regionalManagerId) and.push({ store: { regionalManagerId: query.regionalManagerId } });
-  if (query.regionalDirectorId)
-    and.push({ store: { regionalManager: { managerId: query.regionalDirectorId } } });
+  // Périmètre choisi à l'écran : bibliothèque commune (prompt 07, tâche 10).
+  and.push(...perimeterFilters(query));
   if (query.statuses?.length) and.push({ status: { in: query.statuses } });
   if (query.misconduct) and.push({ misconductCodes: { has: query.misconduct } });
   if (query.q)

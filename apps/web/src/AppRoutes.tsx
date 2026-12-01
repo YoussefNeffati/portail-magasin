@@ -58,6 +58,13 @@ import { ProviderCreatePage, ProviderDetailPage } from './pages/referentials/Pro
 import { ProvidersPage } from './pages/referentials/ProvidersPage';
 import { StoreCreatePage, StoreDetailPage } from './pages/referentials/StoreDetailPage';
 import { StoresPage } from './pages/referentials/StoresPage';
+import { ContactsPage } from './pages/contents/ContactsPage';
+import { ContentEditorPage, ContentsPage, ContentViewPage } from './pages/contents/ContentPages';
+import { DocumentsPage } from './pages/contents/DocumentsPage';
+import { TrainingsPage } from './pages/contents/TrainingsPage';
+import { NotificationPreferencesPage } from './pages/pilotage/NotificationPreferencesPage';
+import { CalendarPage, DashboardPage } from './pages/pilotage/PilotagePages';
+import { SearchPage } from './pages/pilotage/Search';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export function AppRoutes() {
@@ -625,6 +632,108 @@ export function AppRoutes() {
             <RequireAuth>
               <RequirePermission permissions={['admin']}>
                 <LegalSettingsPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="contenus"
+          element={
+            <RequireAuth>
+              <ContentsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="contenus/nouveau"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['content.edit']}>
+                <ContentEditorPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="contenus/:space/:slug"
+          element={
+            <RequireAuth>
+              <ContentViewPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="contenus/:space/:slug/modifier"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['content.edit']}>
+                <ContentEditorPage />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="documentation"
+          element={
+            <RequireAuth>
+              <DocumentsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="formations"
+          element={
+            <RequireAuth>
+              <TrainingsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="contacts-utiles"
+          element={
+            <RequireAuth>
+              <ContactsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="recherche"
+          element={
+            <RequireAuth>
+              <SearchPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="calendrier"
+          element={
+            <RequireAuth>
+              <CalendarPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="tableau-de-bord"
+          element={
+            <RequireAuth>
+              <DashboardPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="profil/notifications"
+          element={
+            <RequireAuth>
+              <NotificationPreferencesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="admin/parametres/notifications"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['admin']}>
+                <NotificationPreferencesPage admin />
               </RequirePermission>
             </RequireAuth>
           }

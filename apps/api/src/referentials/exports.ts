@@ -7,12 +7,12 @@ import {
   providerListQuerySchema,
   PROVIDER_SERVICE_LABELS,
   storeListQuerySchema,
-  XLSX_CONTENT_TYPE,
 } from '@portail/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import type { Principal } from '../policy/policy.js';
 import { actorOf, requirePrincipal } from '../policy/principal.js';
+import { sendExport } from '../documents/export-kit.js';
 import type { AppServices } from '../services.js';
 import { EquipmentService } from './equipment.js';
 import { buildWorkbook, type SheetColumn } from './excel.js';
@@ -68,12 +68,7 @@ export const exportRoutes: FastifyPluginCallbackZod<{ services: AppServices }> =
       metadata: { rows, query: request.query },
       request,
     });
-    const date = new Date().toISOString().slice(0, 10);
-    return reply
-      .header('content-type', XLSX_CONTENT_TYPE)
-      .header('content-disposition', `attachment; filename="${name}-${date}.xlsx"`)
-      .header('cache-control', 'no-store')
-      .send(file);
+    return sendExport(reply, { base: name, extension: 'xlsx', body: file });
   };
 
   app.get(

@@ -40,7 +40,18 @@ export default defineConfig({
         // Seule la coquille de l'application est mise en cache : aucune donnée métier dans le navigateur.
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/health$/, /^\/ready$/],
+        // Les fichiers servis par l'API (documents signés, pièces jointes, PDF, exports) ne
+        // doivent jamais recevoir la coquille de l'application en guise de réponse.
+        navigateFallbackDenylist: [
+          /^\/api\//,
+          /^\/health$/,
+          /^\/ready$/,
+          /^\/exports\//,
+          /\/download(\?|$)/,
+          /\/(files|attachments)\//,
+          /\/printables\//,
+          /\.(pdf|xlsx)(\?|$)/,
+        ],
         runtimeCaching: [],
       },
     }),

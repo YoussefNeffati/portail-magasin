@@ -6,7 +6,7 @@ import {
   type InterventionStats,
   type Urgency,
 } from '@portail/shared';
-import { barChart, heading, line, PRIMARY, render } from '../documents/pdf.js';
+import { barChart, documentTitle, heading, line, PRIMARY, render } from '../documents/pdf.js';
 
 /**
  * Version du modèle de bon d'intervention. Toute modification du contenu ou de la mise en page
@@ -38,66 +38,72 @@ export interface WorkOrderData {
 
 /** Bon d'intervention adressé au prestataire : sans donnée personnelle superflue (docs/05). */
 export function buildWorkOrderPdf(data: WorkOrderData): Promise<Buffer> {
-  return render((doc) => {
-    doc
-      .fillColor(PRIMARY)
-      .font('Helvetica-Bold')
-      .fontSize(18)
-      .text('Bon d’intervention')
-      .fillColor('black');
-    doc
-      .font('Helvetica')
-      .fontSize(10)
-      .text(`Demande n° ${data.number} – émis le ${data.issuedAt.toLocaleDateString('fr-FR')}`);
-    doc.text(`Émetteur : ${data.entityName}, service ${INTERVENTION_SERVICE_LABELS[data.service]}`);
+  return render(
+    (doc) => {
+      doc
+        .fillColor(PRIMARY)
+        .font('Helvetica-Bold')
+        .fontSize(18)
+        .text('Bon d’intervention')
+        .fillColor('black');
+      doc
+        .font('Helvetica')
+        .fontSize(10)
+        .text(`Demande n° ${data.number} – émis le ${data.issuedAt.toLocaleDateString('fr-FR')}`);
+      doc.text(
+        `Émetteur : ${data.entityName}, service ${INTERVENTION_SERVICE_LABELS[data.service]}`,
+      );
 
-    heading(doc, 'Prestataire');
-    doc.text(data.provider.name);
+      heading(doc, 'Prestataire');
+      doc.text(data.provider.name);
 
-    heading(doc, 'Lieu d’intervention');
-    line(doc, 'Magasin', `${data.store.gescode} – ${data.store.name}`);
-    line(
-      doc,
-      'Adresse',
-      [data.store.addressLine, [data.store.postalCode, data.store.city].filter(Boolean).join(' ')]
-        .filter(Boolean)
-        .join(', ') || null,
-    );
-    line(doc, 'Téléphone du magasin', data.store.phone);
-    line(doc, 'Horaires', data.store.openingHours);
+      heading(doc, 'Lieu d’intervention');
+      line(doc, 'Magasin', `${data.store.gescode} – ${data.store.name}`);
+      line(
+        doc,
+        'Adresse',
+        [data.store.addressLine, [data.store.postalCode, data.store.city].filter(Boolean).join(' ')]
+          .filter(Boolean)
+          .join(', ') || null,
+      );
+      line(doc, 'Téléphone du magasin', data.store.phone);
+      line(doc, 'Horaires', data.store.openingHours);
 
-    heading(doc, 'Intervention demandée');
-    line(doc, 'Type de panne', data.breakdownType);
-    line(doc, 'Urgence', URGENCY_LABELS[data.urgency]);
-    line(
-      doc,
-      'Délai souhaité',
-      data.deadline
-        ? new Date(`${data.deadline}T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC' })
-        : null,
-    );
-    doc
-      .moveDown(0.3)
-      .font('Helvetica-Bold')
-      .text('Description')
-      .font('Helvetica')
-      .text(data.description);
-    if (data.message)
+      heading(doc, 'Intervention demandée');
+      line(doc, 'Type de panne', data.breakdownType);
+      line(doc, 'Urgence', URGENCY_LABELS[data.urgency]);
+      line(
+        doc,
+        'Délai souhaité',
+        data.deadline
+          ? new Date(`${data.deadline}T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC' })
+          : null,
+      );
       doc
         .moveDown(0.3)
         .font('Helvetica-Bold')
-        .text('Message du siège')
+        .text('Description')
         .font('Helvetica')
-        .text(data.message);
+        .text(data.description);
+      if (data.message)
+        doc
+          .moveDown(0.3)
+          .font('Helvetica-Bold')
+          .text('Message du siège')
+          .font('Helvetica')
+          .text(data.message);
 
-    doc
-      .moveDown(2)
-      .fontSize(8)
-      .fillColor('#555555')
-      .text(
-        `Merci de rappeler le numéro ${data.number} sur le devis et la facture. Modèle de bon v${String(WORK_ORDER_TEMPLATE_VERSION)}.`,
-      );
-  }, `Bon d’intervention ${data.number}`);
+      doc
+        .moveDown(2)
+        .fontSize(8)
+        .fillColor('#555555')
+        .text(
+          `Merci de rappeler le numéro ${data.number} sur le devis et la facture. Modèle de bon v${String(WORK_ORDER_TEMPLATE_VERSION)}.`,
+        );
+    },
+    `Bon d’intervention ${data.number}`,
+    { confidential: false },
+  ); // Destiné au prestataire.
 }
 
 /** Édition PDF des analyses (prompt 03, tâche 10), au périmètre de l'écran. */
@@ -107,17 +113,7 @@ export function buildStatsPdf(
   generatedAt = new Date(),
 ): Promise<Buffer> {
   return render((doc) => {
-    doc
-      .fillColor(PRIMARY)
-      .font('Helvetica-Bold')
-      .fontSize(18)
-      .text('Demandes d’intervention – analyses')
-      .fillColor('black');
-    doc
-      .font('Helvetica')
-      .fontSize(10)
-      .text(`Périmètre : ${scopeLabel}`)
-      .text(`Édité le ${generatedAt.toLocaleString('fr-FR')}`);
+    documentTitle(doc, 'Demandes d’intervention – analyses', { scopeLabel, generatedAt });
     heading(doc, 'Synthèse');
     line(doc, 'Demandes', String(stats.total));
     line(doc, 'En cours', String(stats.open));

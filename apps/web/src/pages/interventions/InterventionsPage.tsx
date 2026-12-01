@@ -16,30 +16,65 @@ import {
 } from '@portail/shared';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { z } from 'zod';
 import { useApi } from '../../api/useApi';
 import { useAuth } from '../../auth/auth-context';
 import { Alert } from '../../components/Alert';
 import { StoreSelector } from '../../components/StoreSelector';
+import { useSavedState } from '../../components/useSavedState';
 import { storeLabel, type StoreOption } from '../../components/stores';
 import { usePeople } from '../referentials/usePeople';
 import { formatDateTime, statusTone } from './labels';
+
+const savedFiltersSchema = z.object({
+  statuses: z.array(z.enum(INTERVENTION_STATUSES)),
+  banner: z.union([z.enum(BANNERS), z.literal('')]),
+  service: z.union([z.enum(INTERVENTION_SERVICES), z.literal('')]),
+  urgency: z.union([z.enum(URGENCIES), z.literal('')]),
+  sort: z.string().max(40),
+});
+type SavedFilters = z.infer<typeof savedFiltersSchema>;
+const DEFAULT_FILTERS: SavedFilters = {
+  statuses: [],
+  banner: '',
+  service: '',
+  urgency: '',
+  sort: 'createdAt:desc',
+};
 
 /** Suivi des demandes : stades cliquables, filtres, tri, recherche ; le serveur applique le périmètre. */
 export function InterventionsPage() {
   const { hasPermission, session } = useAuth();
   const isStore = session?.user.kind === 'STORE_ACCOUNT';
   const { people } = usePeople();
-  const [statuses, setStatuses] = useState<InterventionStatus[]>([]);
+  // Filtres mémorisés côté serveur pour l'utilisateur (prompt 07, tâche 12).
+  const [saved, setSaved] = useSavedState<SavedFilters>(
+    'interventions.filters',
+    DEFAULT_FILTERS,
+    savedFiltersSchema,
+  );
+  const { statuses, banner, service, urgency, sort } = saved;
+  const setStatuses = (value: InterventionStatus[]) => {
+    setSaved({ ...saved, statuses: value });
+  };
+  const setBanner = (value: Banner | '') => {
+    setSaved({ ...saved, banner: value });
+  };
+  const setService = (value: InterventionService | '') => {
+    setSaved({ ...saved, service: value });
+  };
+  const setUrgency = (value: Urgency | '') => {
+    setSaved({ ...saved, urgency: value });
+  };
+  const setSort = (value: string) => {
+    setSaved({ ...saved, sort: value });
+  };
   const [q, setQ] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [store, setStore] = useState<StoreOption>();
-  const [banner, setBanner] = useState<Banner | ''>('');
-  const [service, setService] = useState<InterventionService | ''>('');
-  const [urgency, setUrgency] = useState<Urgency | ''>('');
   const [manager, setManager] = useState('');
   const [director, setDirector] = useState('');
-  const [sort, setSort] = useState('createdAt:desc');
   const [page, setPage] = useState(1);
 
   const params = new URLSearchParams({

@@ -19,6 +19,7 @@ export function startJobs(app: FastifyInstance, intervalMs = JOB_INTERVAL_MS): (
       await app.interventions.notifyDueReminders();
       await app.financeAudits.notifyDuePlans();
       await app.hrCompliance.runDaily();
+      await app.services.notifications.sendDigests();
     } catch (error) {
       app.log.error({ err: error }, 'Échec d’une tâche de fond');
     } finally {

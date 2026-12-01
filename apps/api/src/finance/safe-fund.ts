@@ -11,6 +11,7 @@ import { AppError } from '../errors.js';
 import type { Prisma, SafeFundMovementType } from '../generated/prisma/client.js';
 import { canFinance, isStoreView, safeFundScope } from '../policy/finance.js';
 import type { Principal } from '../policy/policy.js';
+import { perimeterFilters } from '../stats/perimeter.js';
 import { actorOf } from '../policy/principal.js';
 import type { AppServices } from '../services.js';
 import { dayDate, isoDay, todayInParis } from './numbers.js';
@@ -45,12 +46,8 @@ export class SafeFundService {
   private where(principal: Principal, query: Partial<SafeFundQuery>) {
     const and: Prisma.SafeFundReferenceWhereInput[] = [safeFundScope(principal)];
     if (query.year) and.push({ year: query.year });
-    if (query.storeIds?.length) and.push({ storeId: { in: query.storeIds } });
-    if (query.banner) and.push({ store: { banner: query.banner } });
-    if (query.regionalManagerId)
-      and.push({ store: { regionalManagerId: query.regionalManagerId } });
-    if (query.regionalDirectorId)
-      and.push({ store: { regionalManager: { managerId: query.regionalDirectorId } } });
+    // Périmètre choisi à l'écran : bibliothèque commune (prompt 07, tâche 10).
+    and.push(...perimeterFilters(query));
     if (query.q)
       and.push({
         OR: [

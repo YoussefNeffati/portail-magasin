@@ -1,19 +1,21 @@
 import type { SanctionStats } from '@portail/shared';
-import ExcelJS from 'exceljs';
-import { barChart, heading, line, PRIMARY, render } from '../documents/pdf.js';
-import { addNativeCharts, type ChartSpec } from '../documents/xlsx-charts.js';
+import { barChart, documentTitle, heading, line, render } from '../documents/pdf.js';
+import { exportWorkbook } from '../documents/export-kit.js';
+import type { ChartSpec } from '../documents/xlsx-charts.js';
 
 type Rows = SanctionStats['byStatus'];
 
 /** Statistiques RH : agrégats seulement, sans aucune donnée nominative (prompt 05, tâche 8). */
-export async function buildHrStatsWorkbook(stats: SanctionStats): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Portail magasin';
-  const sheet = workbook.addWorksheet('Synthèse');
-  sheet.columns = [{ width: 40 }, { width: 12 }];
-  sheet.getCell(1, 1).value =
-    'Demandes de sanction – statistiques (agrégats, sans donnée nominative)';
-  sheet.getCell(1, 1).font = { bold: true, size: 13 };
+export async function buildHrStatsWorkbook(
+  stats: SanctionStats,
+  scopeLabel?: string,
+): Promise<Buffer> {
+  const book = exportWorkbook({ title: 'Statistiques RH', space: 'HR', scopeLabel });
+  const sheet = book.summarySheet(
+    'Synthèse',
+    'Demandes de sanction – statistiques (agrégats, sans donnée nominative)',
+    [40, 12],
+  );
   const summary: [string, number | null][] = [
     ['Demandes', stats.count],
     ['En cours', stats.open],
@@ -49,43 +51,40 @@ export async function buildHrStatsWorkbook(stats: SanctionStats): Promise<Buffer
   block('Par issue', stats.byOutcome, 'bar');
   block('Par stade', stats.byStatus, 'bar');
   block('Par mois de dépôt', stats.byMonth, 'column');
-  return addNativeCharts(Buffer.from(await workbook.xlsx.writeBuffer()), charts);
+  return book.finalize(charts);
 }
 
 export function buildHrStatsPdf(stats: SanctionStats, scopeLabel: string): Promise<Buffer> {
-  return render((doc) => {
-    doc
-      .fillColor(PRIMARY)
-      .font('Helvetica-Bold')
-      .fontSize(18)
-      .text('Demandes de sanction – statistiques');
-    doc
-      .fillColor('black')
-      .font('Helvetica')
-      .fontSize(10)
-      .text(`Périmètre : ${scopeLabel}`)
-      .text('Agrégats sans donnée nominative.')
-      .text(`Édité le ${new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}`);
-    heading(doc, 'Synthèse');
-    line(doc, 'Demandes', String(stats.count));
-    line(doc, 'En cours', String(stats.open));
-    line(doc, 'Clôturées', String(stats.closed));
-    line(doc, 'Fautes graves signalées', String(stats.seriousMisconduct));
-    line(
-      doc,
-      'Délai moyen jusqu’à la clôture',
-      stats.avgDaysToClose === null ? null : `${String(stats.avgDaysToClose)} jours`,
-    );
-    line(
-      doc,
-      'Délai moyen constat → dépôt',
-      stats.avgDaysFindingToFiling === null
-        ? null
-        : `${String(stats.avgDaysFindingToFiling)} jours`,
-    );
-    barChart(doc, 'Par manquement', stats.byMisconduct);
-    barChart(doc, 'Par issue', stats.byOutcome);
-    barChart(doc, 'Par stade', stats.byStatus);
-    barChart(doc, 'Par mois de dépôt', stats.byMonth);
-  }, 'Statistiques RH');
+  return render(
+    (doc) => {
+      documentTitle(doc, 'Demandes de sanction – statistiques', {
+        space: 'HR',
+        scopeLabel,
+        lines: ['Agrégats sans donnée nominative.'],
+      });
+      heading(doc, 'Synthèse');
+      line(doc, 'Demandes', String(stats.count));
+      line(doc, 'En cours', String(stats.open));
+      line(doc, 'Clôturées', String(stats.closed));
+      line(doc, 'Fautes graves signalées', String(stats.seriousMisconduct));
+      line(
+        doc,
+        'Délai moyen jusqu’à la clôture',
+        stats.avgDaysToClose === null ? null : `${String(stats.avgDaysToClose)} jours`,
+      );
+      line(
+        doc,
+        'Délai moyen constat → dépôt',
+        stats.avgDaysFindingToFiling === null
+          ? null
+          : `${String(stats.avgDaysFindingToFiling)} jours`,
+      );
+      barChart(doc, 'Par manquement', stats.byMisconduct);
+      barChart(doc, 'Par issue', stats.byOutcome);
+      barChart(doc, 'Par stade', stats.byStatus);
+      barChart(doc, 'Par mois de dépôt', stats.byMonth);
+    },
+    'Statistiques RH',
+    { space: 'HR' },
+  );
 }

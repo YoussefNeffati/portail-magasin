@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { InterventionDetail } from '@portail/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readWorkbook } from '../referentials/excel.js';
+import { readExportTable } from '../documents/export-kit.js';
 import {
   createEntity,
   createOrgPerson,
@@ -324,8 +324,9 @@ describeDb('demandes d’intervention (intégration)', () => {
 
     const list = (await shopA.get('/interventions')).body;
     expect(list).not.toContain('12345');
-    const exported = await readWorkbook(
+    const exported = await readExportTable(
       Buffer.from((await shopA.get('/exports/interventions.xlsx')).rawPayload),
+      'Demandes',
     );
     const text = JSON.stringify(exported);
     expect(text).not.toContain('NOTE-INTERNE-SECRETE');
@@ -544,18 +545,21 @@ describeDb('demandes d’intervention (intégration)', () => {
         items: { number: string }[];
         total: number;
       }>();
-      const exported = await readWorkbook(
+      const exported = await readExportTable(
         Buffer.from(
           (await client.get('/exports/interventions.xlsx?sort=number&order=asc')).rawPayload,
         ),
+        'Demandes',
       );
-      expect(exported.rows.map((row) => row.cells['Numéro'])).toEqual(
+      const numberColumn = exported.headers.indexOf('Numéro');
+      expect(exported.rows.map((row) => row[numberColumn])).toEqual(
         screen.items.map((item) => item.number),
       );
       expect(exported.rows).toHaveLength(screen.total);
     }
-    const mrExport = await readWorkbook(
+    const mrExport = await readExportTable(
       Buffer.from((await mr.get('/exports/interventions.xlsx')).rawPayload),
+      'Demandes',
     );
     expect(mrExport.headers).toEqual([
       'Numéro',
@@ -567,7 +571,8 @@ describeDb('demandes d’intervention (intégration)', () => {
       'Urgence',
       'Stade',
     ]);
-    expect(mrExport.rows.every((row) => row.cells.Gescode === storeA.gescode)).toBe(true);
+    const gescodeColumn = mrExport.headers.indexOf('Gescode');
+    expect(mrExport.rows.every((row) => row[gescodeColumn] === storeA.gescode)).toBe(true);
   });
 
   it('analyses et pilotage dans le périmètre', async () => {

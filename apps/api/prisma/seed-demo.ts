@@ -5,6 +5,7 @@
  * un mot de passe aléatoire affiché une seule fois. Les codes des comptes magasin créés sont
  * affichés une seule fois.
  */
+import { createHash } from 'node:crypto';
 import {
   computeAuditScore,
   type AuditAnswers,
@@ -19,6 +20,7 @@ import { formatStoreAccessCode, generateStoreAccessCode } from '../src/auth/stor
 import { createPrismaClient } from '../src/db.js';
 import { DiskFileStorage } from '../src/adapters/storage/disk-file-storage.js';
 import { generateStorageKey } from '../src/adapters/index.js';
+import { render } from '../src/documents/pdf.js';
 import { buildDiscrepancySummaryPdf } from '../src/finance/pdf.js';
 import { nextNumber } from '../src/finance/numbers.js';
 import { DEFAULT_SPACES } from '../src/policy/defaults.js';
@@ -1099,6 +1101,125 @@ if (
     });
   }
   out('  juridique : 10 déclarations et 3 actions de commission de sécurité (DÉMO, fictives)');
+}
+
+// ─── Contenus, documents, contacts (phase 7) : exemples fictifs ; les textes réels sont fournis
+// par les services. ───────────────────────────────────────────────────────────────────────────
+if ((await prisma.contentPage.count({ where: { slug: { startsWith: 'demo-' } } })) === 0) {
+  const pages = [
+    {
+      space: 'GENERAL',
+      slug: 'demo-bienvenue',
+      title: '[DÉMO] Bienvenue sur le portail',
+      kind: 'PAGE',
+      status: 'VALIDATED',
+      body: '# Bienvenue\n\nPage **fictive** de démonstration.\n\n- Les procédures sont rangées par espace.\n- Les contacts utiles sont dans [Contacts](/contacts-utiles).\n',
+    },
+    {
+      space: 'HR',
+      slug: 'demo-procedure-embauche',
+      title: '[DÉMO] Procédure d’embauche',
+      kind: 'PROCEDURE',
+      status: 'PENDING',
+      body: '# Étapes (exemple fictif)\n\n1. Préparer le poste.\n2. Accueillir la personne.\n3. Remettre le livret d’accueil.\n',
+    },
+    {
+      space: 'TECHNICAL',
+      slug: 'demo-fiche-froid',
+      title: '[DÉMO] Fiche réflexe : panne de froid',
+      kind: 'SHEET',
+      status: 'VALIDATED',
+      body: '## En cas de panne (exemple fictif)\n\n- Relever la température.\n- Déclarer une demande d’intervention « bloquante ».\n',
+    },
+    {
+      space: 'HR',
+      slug: 'affichages-obligatoires',
+      title: '[DÉMO] Affichages obligatoires',
+      kind: 'PAGE',
+      status: 'PENDING',
+      body: '## Textes à afficher (liste fictive)\n\n- Horaires collectifs\n- Consignes de sécurité\n- Coordonnées de l’inspection du travail (à compléter par les RH)\n',
+    },
+  ] as const;
+  for (const page of pages) {
+    const created = await prisma.contentPage.create({
+      data: { ...page, updatedBy: 'Démo' },
+    });
+    await prisma.contentVersion.create({
+      data: {
+        pageId: created.id,
+        version: 1,
+        title: page.title,
+        status: page.status,
+        body: page.body,
+        note: 'Version fictive de démonstration',
+        createdBy: 'Démo',
+      },
+    });
+  }
+  const pdf = (title: string) =>
+    render((doc) => {
+      doc
+        .fontSize(18)
+        .text(title)
+        .moveDown()
+        .fontSize(11)
+        .text('Document fictif de démonstration.');
+    }, title);
+  const documents = [
+    { type: 'WELCOME_BOOKLET', title: '[DÉMO] Livret d’accueil', storeId: null },
+    { type: 'TECHNICAL_BOOKLET', title: '[DÉMO] Livret technique', storeId: null },
+    { type: 'DUERP', title: '[DÉMO] DUERP', storeId: stores[0]?.id ?? null },
+  ];
+  for (const item of documents) {
+    const content = await pdf(item.title);
+    const storageKey = generateStorageKey('documents');
+    await storage.put(storageKey, content, 'application/pdf');
+    await prisma.document.create({
+      data: {
+        ...item,
+        documentDate: new Date(`${String(thisYear)}-01-15T00:00:00Z`),
+        storageKey,
+        fileName: 'document-demo.pdf',
+        contentType: 'application/pdf',
+        size: content.length,
+        sha256: createHash('sha256').update(content).digest('hex'),
+        uploadedById: adminUser.id,
+      },
+    });
+  }
+  await prisma.contact.createMany({
+    data: [
+      {
+        category: 'SUPPORT',
+        name: '[DÉMO] Support du portail',
+        role: 'Assistance aux utilisateurs',
+        phone: '01 00 00 00 00',
+        email: 'support@example.test',
+        order: 1,
+      },
+      {
+        category: 'HEADQUARTERS',
+        name: '[DÉMO] Service RH',
+        email: 'rh@example.test',
+        order: 1,
+      },
+      {
+        category: 'PROVIDER',
+        name: '[DÉMO] Dépannage froid Franprix',
+        phone: '01 00 00 00 01',
+        banner: 'FRANPRIX',
+        order: 1,
+      },
+      {
+        category: 'PROVIDER',
+        name: '[DÉMO] Dépannage froid Monop’',
+        phone: '01 00 00 00 02',
+        banner: 'MONOP',
+        order: 2,
+      },
+    ],
+  });
+  out('  contenus : 4 pages, 3 documents et 4 contacts (DÉMO, fictifs)');
 }
 
 out();

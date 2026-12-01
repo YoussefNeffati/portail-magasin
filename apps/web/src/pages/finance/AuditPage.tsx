@@ -27,6 +27,7 @@ import { Alert } from '../../components/Alert';
 import { useAction } from '../interventions/useAction';
 import { FinanceNav } from './FinanceNav';
 import { formatDay, LEVEL_TONE, today } from './finance-utils';
+import { useRecordRecent } from '../home/recent';
 
 const EMPTY: AuditAnswer = { value: null, amountCents: null, comment: null };
 const AUTOSAVE_MS = 800;
@@ -34,6 +35,14 @@ const AUTOSAVE_MS = 800;
 export function AuditPage() {
   const { id = '' } = useParams();
   const { data, error, reload } = useApi(`/finance-audits/${id}`, financeAuditDetailSchema);
+  useRecordRecent(
+    data && {
+      type: 'audit',
+      resourceId: id,
+      label: `Audit ${data.number}`,
+      link: `/finance/audits/${id}`,
+    },
+  );
   if (error) return <Alert tone="error">{error}</Alert>;
   if (!data) return <p className="muted">Chargement…</p>;
   return (

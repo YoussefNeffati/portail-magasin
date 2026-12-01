@@ -39,10 +39,16 @@ export class NotificationService {
     if (unique.length === 0) return;
     await db.notification.createMany({ data: unique.map((userId) => ({ userId, ...input })) });
     if (options.mail === false) return;
-    const people = await db.user.findMany({
+    const candidates = await db.user.findMany({
       where: { id: { in: unique }, kind: 'PERSON', isActive: true },
-      select: { login: true },
+      select: { id: true, login: true },
     });
+    // Préférences (prompt 07, tâche 8) : un utilisateur peut couper les mails unitaires.
+    const mailOff = await this.mailDisabled(
+      db,
+      candidates.map((user) => user.id),
+    );
+    const people = candidates.filter((user) => !mailOff.has(user.id));
     if (people.length === 0) return;
     await this.outbox.enqueue(
       {
@@ -103,5 +109,67 @@ export class NotificationService {
       select: { id: true },
     });
     return users.map((user) => user.id);
+  }
+
+  private async preferences(db: Db, userIds: readonly string[]) {
+    const [rows, defaults] = await Promise.all([
+      db.userPreference.findMany({ where: { userId: { in: [...userIds] }, key: 'notifications' } }),
+      db.setting.findUnique({ where: { key: 'notifications.defaults' } }),
+    ]);
+    const read = (value: unknown) => {
+      const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+      return { mail: record.mail !== false, digest: record.digest === true };
+    };
+    const fallback = read(defaults?.value);
+    const own = new Map(rows.map((row) => [row.userId, read(row.value)]));
+    return (userId: string) => own.get(userId) ?? fallback;
+  }
+
+  private async mailDisabled(db: Db, userIds: readonly string[]): Promise<Set<string>> {
+    const prefs = await this.preferences(db, userIds);
+    return new Set(userIds.filter((id) => !prefs(id).mail));
+  }
+
+  /**
+   * Récapitulatif quotidien (facultatif) : un mail par utilisateur qui l'a demandé, listant le
+   * nombre de notifications non lues des dernières 24 h et un lien (aucun détail sensible).
+   */
+  async sendDigests(now = new Date()): Promise<number> {
+    const today = now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    const last = await this.prisma.setting.findUnique({
+      where: { key: 'notifications.digestLastRun' },
+    });
+    if (last?.value === today) return 0;
+    await this.prisma.setting.upsert({
+      where: { key: 'notifications.digestLastRun' },
+      create: { key: 'notifications.digestLastRun', value: today },
+      update: { value: today },
+    });
+    const since = new Date(now.getTime() - 86_400_000);
+    const unread = await this.prisma.notification.groupBy({
+      by: ['userId'],
+      where: { readAt: null, createdAt: { gte: since } },
+      _count: { _all: true },
+    });
+    if (unread.length === 0) return 0;
+    const prefs = await this.preferences(
+      this.prisma,
+      unread.map((row) => row.userId),
+    );
+    const wanted = unread.filter((row) => prefs(row.userId).digest);
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: wanted.map((row) => row.userId) }, kind: 'PERSON', isActive: true },
+      select: { id: true, login: true },
+    });
+    for (const user of users) {
+      const count = wanted.find((row) => row.userId === user.id)?._count._all ?? 0;
+      await this.outbox.enqueue({
+        sender: 'noreply',
+        to: [user.login],
+        subject: `Portail magasin : ${String(count)} notification(s) non lue(s)`,
+        text: `Vous avez ${String(count)} notification(s) non lue(s) depuis hier.\n\nOuvrir le portail : ${this.baseUrl.replace(/\/$/, '')}/`,
+      });
+    }
+    return users.length;
   }
 }

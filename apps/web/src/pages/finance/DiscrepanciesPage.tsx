@@ -21,6 +21,7 @@ import { storeLabel, type StoreOption } from '../../components/stores';
 import { usePeople } from '../referentials/usePeople';
 import { FinanceNav } from './FinanceNav';
 import { formatDay } from './finance-utils';
+import { useRecordRecent } from '../home/recent';
 
 const MAIL_STATUS = {
   PENDING: 'En file',
@@ -284,6 +285,14 @@ export function DiscrepanciesPage() {
 export function DiscrepancyDetailPage() {
   const { id = '' } = useParams();
   const { data, error } = useApi(`/cash-discrepancies/${id}`, discrepancySchema);
+  useRecordRecent(
+    data && {
+      type: 'discrepancy',
+      resourceId: id,
+      label: `Écart ${data.number}`,
+      link: `/finance/ecarts/${id}`,
+    },
+  );
   const { hasPermission } = useAuth();
 
   if (error) return <Alert tone="error">{error}</Alert>;

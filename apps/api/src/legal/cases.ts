@@ -31,6 +31,7 @@ import type { LegalStatus, Prisma } from '../generated/prisma/client.js';
 import { displayName, MAX_ATTACHMENT_BYTES, sha256Hex, sniffType } from '../interventions/files.js';
 import { canLegal, canSeeDeductible, legalDetailScope, legalOwnScope } from '../policy/legal.js';
 import type { Principal } from '../policy/policy.js';
+import { perimeterFilters } from '../stats/perimeter.js';
 import { actorOf } from '../policy/principal.js';
 import type { AppServices } from '../services.js';
 
@@ -135,11 +136,8 @@ export function legalWhere(
   const and: Prisma.LegalCaseWhereInput[] = [base];
   if (query.from) and.push({ eventDate: { gte: dayDate(query.from) } });
   if (query.to) and.push({ eventDate: { lte: dayDate(query.to) } });
-  if (query.storeIds?.length) and.push({ storeId: { in: query.storeIds } });
-  if (query.banner) and.push({ store: { banner: query.banner } });
-  if (query.regionalManagerId) and.push({ store: { regionalManagerId: query.regionalManagerId } });
-  if (query.regionalDirectorId)
-    and.push({ store: { regionalManager: { managerId: query.regionalDirectorId } } });
+  // Périmètre choisi à l'écran : bibliothèque commune (prompt 07, tâche 10).
+  and.push(...perimeterFilters(query));
   if (query.kind) and.push({ kind: query.kind });
   if (query.statuses?.length) and.push({ status: { in: query.statuses } });
   if (query.q)

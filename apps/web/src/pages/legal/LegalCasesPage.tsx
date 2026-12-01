@@ -31,6 +31,7 @@ import { formatDay } from '../finance/finance-utils';
 import { formatDateTime } from '../interventions/labels';
 import { useAction } from '../interventions/useAction';
 import { LegalNav } from './LegalNav';
+import { useRecordRecent } from '../home/recent';
 
 function statusTone(status: LegalStatus): string {
   if (status === 'DECLARED') return 'tone-pending';
@@ -236,6 +237,14 @@ export function LegalCasesPage() {
 export function LegalCasePage() {
   const { id = '' } = useParams();
   const detail = useApi(`/legal/cases/${id}`, legalDetailSchema);
+  useRecordRecent(
+    detail.data && {
+      type: 'legal',
+      resourceId: id,
+      label: `Dossier ${detail.data.number}`,
+      link: `/juridique/dossiers/${id}`,
+    },
+  );
   const visible = useApi(`/legal/cases/${id}/events`, legalEventsResponseSchema);
   const internal = useApi(
     detail.data?.canEdit ? `/legal/cases/${id}/internal-events` : null,
