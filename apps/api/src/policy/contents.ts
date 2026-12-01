@@ -1,6 +1,7 @@
 import type { ContentSpace, DocumentType, Space } from '@portail/shared';
+import type { Prisma } from '../generated/prisma/client.js';
 import { SPACE_LIMITED_ROLES } from './defaults.js';
-import { can, type Principal } from './policy.js';
+import { can, storeScope, type Principal } from './policy.js';
 
 /**
  * Contenus (prompt 07, E4) : chaque service du siège édite les contenus de son espace ; les
@@ -25,3 +26,13 @@ export const DOCUMENT_SPACE: Readonly<Record<DocumentType, ContentSpace>> = {
 };
 
 export const TRAINING_SPACE: Space = 'HR';
+
+/** Demandes de formation et de recrutement : demandeurs (magasin, MR/DR) et RH, au périmètre. */
+export function staffRequestScope(principal: Principal): Prisma.StaffRequestWhereInput {
+  if (
+    !can(principal, 'hr.requests.create') &&
+    !can(principal, 'hr.requests.process', { space: TRAINING_SPACE })
+  )
+    return { id: { in: [] } };
+  return { store: storeScope(principal) };
+}

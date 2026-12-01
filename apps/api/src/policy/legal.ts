@@ -21,9 +21,20 @@ export function canLegal(
 const NONE = { id: { in: [] as string[] } };
 
 /** Dossiers consultables en détail (suivi) : jamais par un compte magasin. */
+export function canReadLegalDetail(principal: Principal): boolean {
+  if (principal.kind === 'STORE_ACCOUNT') return false;
+  return canLegal(principal, 'legal.view') || canLegal(principal, 'legal.edit');
+}
+
 export function legalDetailScope(principal: Principal): Prisma.LegalCaseWhereInput {
-  if (principal.kind === 'STORE_ACCOUNT') return NONE;
-  if (!canLegal(principal, 'legal.view') && !canLegal(principal, 'legal.edit')) return NONE;
+  if (!canReadLegalDetail(principal)) return NONE;
+  return { store: storeScope(principal) };
+}
+
+/** Actions de commission de sécurité : déclarants, suivi et traitement juridiques. */
+export function safetyActionScope(principal: Principal): Prisma.SafetyCommissionActionWhereInput {
+  const allowed = ['legal.declare', 'legal.view', 'legal.edit'] as const;
+  if (!allowed.some((permission) => canLegal(principal, permission))) return NONE;
   return { store: storeScope(principal) };
 }
 

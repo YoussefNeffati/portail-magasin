@@ -11,8 +11,8 @@ import { declarantColumns } from '../declarant.js';
 import { AppError } from '../errors.js';
 import { dayDate, isoDay } from '../finance/numbers.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { canEditContent, TRAINING_SPACE } from '../policy/contents.js';
-import { can, storeScope, type Principal } from '../policy/policy.js';
+import { canEditContent, staffRequestScope, TRAINING_SPACE } from '../policy/contents.js';
+import { can, type Principal } from '../policy/policy.js';
 import { actorOf } from '../policy/principal.js';
 import type { AppServices } from '../services.js';
 import { bannerFilter, visibleBanners } from './contents.js';
@@ -75,12 +75,7 @@ export class CatalogService {
   // ─── Demandes de formation et de recrutement ──────────────────────────────────────────────────
 
   private scope(principal: Principal): Prisma.StaffRequestWhereInput {
-    if (
-      !can(principal, 'hr.requests.create') &&
-      !can(principal, 'hr.requests.process', { space: 'HR' })
-    )
-      return { id: { in: [] } };
-    return { store: storeScope(principal) };
+    return staffRequestScope(principal);
   }
 
   private toDto(row: RequestRow): StaffRequestDto {

@@ -9,8 +9,8 @@ import { declarantColumns } from '../declarant.js';
 import { AppError } from '../errors.js';
 import { dayDate, isoDay, todayInParis } from '../finance/numbers.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { canLegal } from '../policy/legal.js';
-import { storeScope, type Principal } from '../policy/policy.js';
+import { canLegal, safetyActionScope } from '../policy/legal.js';
+import type { Principal } from '../policy/policy.js';
 import { actorOf } from '../policy/principal.js';
 import type { AppServices } from '../services.js';
 
@@ -27,9 +27,7 @@ export class SafetyActionService {
   constructor(private readonly services: AppServices) {}
 
   private scope(principal: Principal): Prisma.SafetyCommissionActionWhereInput {
-    const allowed = ['legal.declare', 'legal.view', 'legal.edit'] as const;
-    if (!allowed.some((permission) => canLegal(principal, permission))) return { id: { in: [] } };
-    return { store: storeScope(principal) };
+    return safetyActionScope(principal);
   }
 
   private toDto(row: Row): SafetyActionDto {

@@ -19,6 +19,7 @@ import { SanctionService } from './hr/sanctions.js';
 import { InterventionService } from './interventions/intervention-service.js';
 import { legalRoutes } from './legal/routes.js';
 import { contentRoutes } from './contents/routes.js';
+import { pilotageRoutes } from './pilotage/routes.js';
 import { interventionRoutes } from './interventions/routes.js';
 import { WorkOrderService } from './interventions/work-orders.js';
 import { equipmentRoutes } from './referentials/equipment.js';
@@ -158,6 +159,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await app.register(hrRoutes({ sanctions, compliance: hrCompliance }), { services });
   await app.register(legalRoutes, { services });
   await app.register(contentRoutes, { services });
+  await app.register(pilotageRoutes, { services });
   await app.register(userAdminRoutes, { services });
   await app.register(auditRoutes, { services });
   deps.extraRoutes?.(app, services);

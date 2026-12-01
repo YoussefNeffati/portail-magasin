@@ -21,10 +21,13 @@ export function canHr(
 const NONE = { id: { in: [] as string[] } };
 
 /** Dossiers dont l'utilisateur peut lire le détail (jamais un compte magasin). */
+export function canReadSanctionDetail(principal: Principal): boolean {
+  if (principal.kind === 'STORE_ACCOUNT') return false;
+  return canHr(principal, 'hr.sanction.view') || canHr(principal, 'hr.sanction.process');
+}
+
 export function sanctionDetailScope(principal: Principal): Prisma.DisciplinaryRequestWhereInput {
-  if (principal.kind === 'STORE_ACCOUNT') return NONE;
-  if (!canHr(principal, 'hr.sanction.view') && !canHr(principal, 'hr.sanction.process'))
-    return NONE;
+  if (!canReadSanctionDetail(principal)) return NONE;
   return { store: storeScope(principal) };
 }
 

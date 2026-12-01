@@ -28,7 +28,8 @@ type Row = Prisma.DocumentGetPayload<{ include: typeof INCLUDE }>;
 export class DocumentService {
   constructor(private readonly services: AppServices) {}
 
-  private async scope(principal: Principal): Promise<Prisma.DocumentWhereInput> {
+  /** Documents visibles : partagés (selon l'enseigne) ou du magasin, au périmètre. */
+  async scope(principal: Principal): Promise<Prisma.DocumentWhereInput> {
     const banners = await visibleBanners(this.services, principal);
     return {
       OR: [{ storeId: null, ...bannerFilter(banners) }, { store: storeScope(principal) }],
