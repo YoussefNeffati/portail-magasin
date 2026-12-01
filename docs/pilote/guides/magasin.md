@@ -1,0 +1,27 @@
+# Guide : directeur et équipe de magasin
+
+**Se connecter**
+
+- **Identifiant** : le Gescode du magasin.
+- **Code d'accès** : remis par le siège. Ne le notez ni sur un post-it ni dans un mail. En cas de doute, demandez
+  un nouveau code au support.
+- La session se ferme après 30 minutes d'inactivité et au bout de 12 heures au plus.
+
+**À chaque dépôt**, indiquez **votre prénom, votre nom et votre fonction**. Le compte du magasin est partagé :
+c'est votre nom qui apparaît dans l'historique, avec la mention « saisi depuis le compte du magasin ».
+
+| Je veux…                                                              | Où                                                                                                                          |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Signaler une panne, un besoin informatique                            | Accueil, puis « Demander une intervention ». Prenez une photo depuis le téléphone                                           |
+| Suivre mes demandes, répondre à une question du siège                 | « Interventions », puis la demande                                                                                          |
+| Déclarer un écart de caisse                                           | Accueil, puis « Déclarer un écart de caisse » (pièces jointes possibles)                                                    |
+| Déclarer un contrôle (DDPP…), une TIAC, un sinistre                   | « Juridique », puis « Déclarer »                                                                                            |
+| Suivre la commission de sécurité                                      | « Juridique », puis « Commission de sécurité »                                                                              |
+| Demander une sanction, déclarer une visite de l'inspection du travail | « RH », puis « Nouvelle demande » ou « Déclarer une visite » ; « Mes demandes » montre le dépôt et le statut, pas le détail |
+| Demander une formation ou un recrutement                              | « Formations », puis « Nouvelle demande »                                                                                   |
+| Trouver une procédure, le DUERP, les affichages obligatoires          | « Procédures » ; « Documents » (DUERP, documents à imprimer)                                                                |
+| Trouver un contact                                                    | « Contacts » (imprimable)                                                                                                   |
+| Chercher un dossier                                                   | Champ « Rechercher » en haut (raccourci Ctrl+K)                                                                             |
+
+**Un problème ?** Notez le **numéro affiché sous le message d'erreur** et contactez le support :
+[canal du support du pilote].

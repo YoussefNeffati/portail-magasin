@@ -106,6 +106,27 @@ première connexion. Formats d'import : `docs/formats-import.md`.
 - Accessibilité : audit axe dans `e2e/contents.spec.ts` (aucune violation grave ou critique).
 - Hypothèses appliquées : `docs/06-questions-ouvertes.md`, C5, E4, F8 et F9.
 
+## Durcissement, exploitation et pilote
+
+- **Revue de sécurité** : `docs/securite/revue-2026-12.md` (constats, gravité, état). Tests associés :
+  - `policy/authorization-matrix.integration.test.ts` : matrice rôle × route × périmètre ; une route non couverte
+    fait échouer la CI ;
+  - `security/fuzz.integration.test.ts` : robustesse des entrées ;
+  - `security/static-guards.test.ts` : garde-fous statiques.
+- **Limites** : débit par catégorie de route (`RATE_LIMITS`), délai maximal de requête, plafond des listes
+  (`apps/api/src/security/limits.ts`).
+- **Exploitation** (`docs/exploitation/`) :
+  - sauvegarde et restauration vérifiées : `scripts/exploitation/sauvegarde.sh` et `restauration.sh` ;
+  - métriques `/metrics` (jeton `METRICS_TOKEN`) et alertes par mail (`OPS_ALERT_EMAILS`) ;
+  - runbook ;
+  - test de charge (`apps/api/scripts/charge-*.ts`, scénario k6 de recette) ;
+  - dépendances verrouillées.
+- **Pilote** (`docs/pilote/`) :
+  - plan avec indicateurs et retour arrière ;
+  - support ;
+  - guides d'une page par profil ;
+  - vérification avant démarrage : `pnpm --filter @portail/api exec tsx scripts/pilote-verifier.ts <gescodes…>`.
+
 ## Commandes
 
 | Commande                 | Rôle                                                                                            |
