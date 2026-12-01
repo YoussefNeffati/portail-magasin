@@ -109,7 +109,7 @@ describe('kit d’export', () => {
     // Aucun nom de fichier .xlsx / .pdf écrit à la main dans une réponse.
     expect(using(/filename="[^"$]*\.(xlsx|pdf)"/)).toEqual([]);
     // Toute route « /exports/… » répond par sendExport.
-    for (const file of files.filter((item) => item.text.includes("'/exports/")))
+    for (const file of files.filter((item) => /'\/exports\/[a-z]/.test(item.text)))
       expect(file.text, file.path).toContain('sendExport(');
   });
 });

@@ -86,6 +86,8 @@ const envSchema = z
      * l'adresse IP (limitation de débit, journal d'audit).
      */
     TRUST_PROXY_HOPS: intSetting(0, 0, 5),
+    /** Limitation de débit par catégorie de route (désactivée seulement dans les tests unitaires). */
+    RATE_LIMITS: z.preprocess(emptyAsUndefined, z.enum(['on', 'off']).default('on')),
     /**
      * Analyse antivirus simulée (F3, en attente de la solution de la DSI). En production, elle
      * doit être acceptée explicitement, pour une recette sur données fictives uniquement.

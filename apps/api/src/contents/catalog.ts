@@ -16,6 +16,7 @@ import { can, type Principal } from '../policy/policy.js';
 import { actorOf } from '../policy/principal.js';
 import type { AppServices } from '../services.js';
 import { bannerFilter, visibleBanners } from './contents.js';
+import { LIST_CAP } from '../security/limits.js';
 
 const REQUEST_INCLUDE = {
   store: { select: { id: true, gescode: true, name: true, legalEntityId: true } },
@@ -33,6 +34,7 @@ export class CatalogService {
     const rows = await this.services.prisma.training.findMany({
       where: includeInactive ? {} : { isActive: true },
       orderBy: [{ category: 'desc' }, { title: 'asc' }],
+      take: LIST_CAP,
     });
     return {
       items: rows.map((row) => ({
@@ -257,6 +259,7 @@ export class CatalogService {
     const rows = await this.services.prisma.contact.findMany({
       where: bannerFilter(banners),
       orderBy: [{ category: 'asc' }, { order: 'asc' }, { name: 'asc' }],
+      take: LIST_CAP,
     });
     return { items: rows.map((row) => this.contactDto(row)) };
   }

@@ -701,10 +701,20 @@ export function interventionRoutes(
         schema: { params: idParams, response: noContent },
       },
       async (request, reply) => {
-        await services.prisma.notification.updateMany({
-          where: { id: request.params.id, userId: requirePrincipal(request).userId, readAt: null },
+        const userId = requirePrincipal(request).userId;
+        const updated = await services.prisma.notification.updateMany({
+          where: { id: request.params.id, userId, readAt: null },
           data: { readAt: new Date() },
         });
+        // Idempotent pour ses propres notifications ; introuvable pour celles d'un autre.
+        if (
+          updated.count === 0 &&
+          !(await services.prisma.notification.findFirst({
+            where: { id: request.params.id, userId },
+            select: { id: true },
+          }))
+        )
+          throw new AppError('NOT_FOUND', 'Notification introuvable.');
         return reply.status(204).send(null);
       },
     );

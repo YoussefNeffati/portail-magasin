@@ -129,6 +129,7 @@ export class FinanceAuditService {
   async models(): Promise<AuditModelDto[]> {
     const rows = await this.services.prisma.financeAuditModel.findMany({
       orderBy: { version: 'desc' },
+      take: 200,
     });
     const current = rows[0]?.version ?? 0;
     return rows.map((row) => this.toModel(row, current));

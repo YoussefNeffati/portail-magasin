@@ -46,6 +46,8 @@ export interface RegisteredRoute {
   method: string;
   url: string;
   access: RouteAccess;
+  /** Schéma du corps déclaré (Zod), pour les tests de robustesse (fuzzing). */
+  bodySchema?: unknown;
 }
 
 export const CSRF_HEADER = 'x-csrf-token';
@@ -112,7 +114,8 @@ export function registerAccessControl(
         problems.push(`${methods.join(',')} ${route.url} : ${problem ?? 'déclaration absente'}`);
         continue;
       }
-      for (const method of methods) registry.push({ method, url: route.url, access });
+      for (const method of methods)
+        registry.push({ method, url: route.url, access, bodySchema: route.schema?.body });
     }
     if (problems.length > 0) {
       return Promise.reject(

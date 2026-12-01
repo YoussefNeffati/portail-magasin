@@ -37,6 +37,7 @@ import { healthRoutes } from './routes/health.js';
 import { createServices, type AppServices } from './services.js';
 import { isWebNavigation, registerWebApp } from './static.js';
 import { userAdminRoutes } from './users/routes.js';
+import { REQUEST_TIMEOUT_MS, registerRateLimits } from './security/limits.js';
 
 export interface AppDependencies {
   config: AppConfig;
@@ -79,6 +80,8 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
         ? (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS
         : false,
     bodyLimit: 1024 * 1024,
+    // Une requête qui traîne (client lent, export bloqué) est coupée.
+    requestTimeout: REQUEST_TIMEOUT_MS,
     logController: new LogController({ requestIdLogLabel: 'correlationId' }),
     genReqId(request) {
       const incoming = request.headers[CORRELATION_ID_HEADER];
@@ -138,6 +141,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     secureCookies: services.cookie.secure,
   });
   app.decorate('routeRegistry', registry);
+  await registerRateLimits(app, config);
 
   await app.register(healthRoutes, { database: deps.database });
   await app.register(authRoutes, { services });
