@@ -1,0 +1,91 @@
+# ADR 0003 · Déploiement sur Azure : Bicep, GitHub Actions, identité managée
+
+- **Statut** : acceptée (phase 9)
+- **Date** : 01/12/2026
+- **Contexte de référence** : `prompts/09-deploiement-azure.md`, `docs/01-architecture.md`, `docs/05-securite-rgpd.md`,
+  questions F1, F2, F3, F10 à F13 de `docs/06-questions-ouvertes.md`
+
+## Contexte
+
+Le portail est hébergé sur Azure (App Service, PostgreSQL flexible, Blob Storage, Key Vault, Application Insights).
+Il faut trois environnements (`dev`, `recette`, `prod`) reproductibles depuis zéro. Aucun secret ne doit se trouver
+dans le dépôt, dans les paramètres de l'application ni dans les journaux. Le code reste portable : seuls `infra/`
+et `apps/api/src/adapters/` connaissent Azure.
+
+## Décisions
+
+### Bicep pour l'infrastructure en code
+
+- Langage natif d'Azure, lisible par la DSI, sans fichier d'état à héberger ni à protéger : l'état de référence est
+  Azure lui-même.
+- Vérification par `az bicep build` et par l'analyseur de Bicep en CI. Prévisualisation des changements avec
+  `az deployment group what-if` avant chaque déploiement.
+- Un module par service (`infra/modules/`). Un fichier de paramètres par environnement (`infra/env/*.bicepparam`),
+  **sans aucune valeur secrète** : un test le vérifie en CI.
+
+**Alternative écartée** : Terraform. Il est multi-cloud, mais impose un fichier d'état distant (compte de stockage,
+verrous, secrets potentiellement présents dans l'état). Ce besoin n'existe pas ici : la cible est Azure seul.
+
+### GitHub Actions avec fédération d'identité (OIDC)
+
+- Le dépôt est sur GitHub. La chaîne se connecte à Azure par **fédération d'identité** : aucun secret client n'est
+  stocké dans GitHub.
+- Une identité par environnement, avec des droits limités à son groupe de ressources.
+- **Environnements GitHub** `dev`, `recette` et `prod`. `recette` et `prod` exigent l'**approbation d'une personne
+  désignée** : l'approbation est tracée dans l'historique des déploiements.
+- **Un seul artefact** est construit par version et promu tel quel de `dev` à `prod`. Ce qui a été testé est
+  exactement ce qui part en production.
+
+**Alternative écartée** : Azure DevOps, qui demanderait un second outil, une seconde gestion des droits et la
+duplication de la CI existante.
+
+### Identité managée partout
+
+- L'application a une identité managée (système). Elle accède :
+  - à Blob Storage, avec le rôle « Storage Blob Data Contributor » ;
+  - à Key Vault, avec le rôle « Key Vault Secrets User » ;
+  - à PostgreSQL, par **jeton Entra ID** utilisé comme mot de passe et renouvelé automatiquement ;
+  - à Microsoft Graph, avec la permission `Mail.Send` restreinte aux boîtes partagées par la DSI.
+- Le compte de stockage refuse les clés partagées (`allowSharedKeyAccess: false`). PostgreSQL n'accepte que
+  l'authentification Entra ID.
+- Les deux seuls secrets applicatifs (clé maîtresse `AUTH_SECRET_KEY`, jeton `METRICS_TOKEN`) sont **générés dans
+  Key Vault** par le script de déploiement. App Service les lit par référence Key Vault ; ils ne passent jamais par
+  les paramètres ni par le dépôt.
+
+### Fichiers : pas d'URL de stockage exposée
+
+Le conteneur Blob est privé. Le portail lit les fichiers côté serveur, derrière ses propres liens temporaires
+signés et liés à l'utilisateur. Le contrôle d'accès reste dans le module de politique. Une SAS donnerait un lien
+utilisable par n'importe qui pendant sa validité.
+
+### Migrations dans le réseau de l'application
+
+La base de production n'est pas joignable depuis Internet, donc ni depuis les machines de GitHub. Les migrations
+s'exécutent au démarrage de l'application (`apps/api/scripts/demarrage.mjs`), dans l'**emplacement de
+préproduction**, avant l'échange avec la production :
+
+- une migration en échec empêche le démarrage ;
+- la sonde de santé échoue ;
+- l'échange n'a pas lieu.
+
+Règle : une migration reste compatible avec la version précédente (ajouter, puis retirer dans une version
+suivante). Le retour arrière par échange inverse reste ainsi toujours possible.
+
+### Réseau par environnement
+
+|                              | dev                                                                     | recette | prod                                                      |
+| ---------------------------- | ----------------------------------------------------------------------- | ------- | --------------------------------------------------------- |
+| Accès au portail             | URL `*.azurewebsites.net` (HTTPS), restriction par IP si la DSI l'exige | idem    | domaine personnalisé et certificat géré                   |
+| PostgreSQL                   | accès public restreint aux services Azure, authentification Entra seule | idem    | **accès privé** (sous-réseau délégué), aucun accès public |
+| Blob, Key Vault              | accès public, authentification Entra seule                              | idem    | **points de terminaison privés**, accès public désactivé  |
+| Emplacement de préproduction | non (offre de base)                                                     | oui     | oui                                                       |
+
+## Conséquences
+
+- Un déploiement depuis zéro tient en une procédure : `infra/scripts/deployer.sh <environnement>`, puis la chaîne
+  de déploiement (`docs/exploitation/deploiement.md`).
+- Prérequis de la DSI : abonnement et groupes de ressources, applications de fédération, permission Graph,
+  stratégie d'accès Exchange, domaine et certificat, choix des offres de service et contraintes Azure Policy et de
+  nommage (`docs/06`, F13).
+- Le paquet de l'application embarque la ligne de commande Prisma, nécessaire aux migrations au démarrage :
+  environ 140 Mo une fois compressé.
