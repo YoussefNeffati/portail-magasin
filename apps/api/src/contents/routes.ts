@@ -357,7 +357,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ services: AppServices }> 
   app.put(
     '/contacts',
     {
-      config: { access: { permission: 'content.edit' } },
+      config: { access: { permission: 'contacts.edit' } },
       schema: {
         body: contactInputSchema.extend({ id: z.uuid().optional() }),
         response: { 200: contactSchema },
@@ -372,7 +372,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ services: AppServices }> 
   app.delete(
     '/contacts/:id',
     {
-      config: { access: { permission: 'content.edit' } },
+      config: { access: { permission: 'contacts.edit' } },
       schema: { params: idParams, response: noContent },
     },
     async (request, reply) => {

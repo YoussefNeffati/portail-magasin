@@ -272,7 +272,7 @@ export class CatalogService {
     input: z.output<typeof contactInputSchema>,
     request: FastifyRequest,
   ) {
-    if (!canEditContent(principal, 'GENERAL')) throw new AppError('FORBIDDEN');
+    if (!can(principal, 'contacts.edit')) throw new AppError('FORBIDDEN');
     const data = {
       ...input,
       role: input.role ?? null,
@@ -296,7 +296,7 @@ export class CatalogService {
   }
 
   async deleteContact(principal: Principal, id: string, request: FastifyRequest) {
-    if (!canEditContent(principal, 'GENERAL')) throw new AppError('FORBIDDEN');
+    if (!can(principal, 'contacts.edit')) throw new AppError('FORBIDDEN');
     const deleted = await this.services.prisma.contact.deleteMany({ where: { id } });
     if (deleted.count === 0) throw new AppError('NOT_FOUND', 'Contact introuvable.');
     await this.services.audit.record({

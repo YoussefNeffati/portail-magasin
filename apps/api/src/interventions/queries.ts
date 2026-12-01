@@ -12,6 +12,7 @@ import { AppError } from '../errors.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { interventionScope, interventionView } from '../policy/interventions.js';
 import type { Principal } from '../policy/policy.js';
+import { perimeterFilters } from '../stats/perimeter.js';
 import type { AppServices } from '../services.js';
 import { REQUEST_INCLUDE, toSummary, toTrack } from './intervention-service.js';
 
@@ -32,11 +33,8 @@ export function listWhere(
     and.push({
       createdAt: { lt: new Date(new Date(`${query.to}T00:00:00Z`).getTime() + 86_400_000) },
     });
-  if (query.storeIds?.length) and.push({ storeId: { in: query.storeIds } });
-  if (query.banner) and.push({ store: { banner: query.banner } });
-  if (query.regionalManagerId) and.push({ store: { regionalManagerId: query.regionalManagerId } });
-  if (query.regionalDirectorId)
-    and.push({ store: { regionalManager: { managerId: query.regionalDirectorId } } });
+  // Périmètre choisi à l'écran : bibliothèque commune (prompt 07, tâche 10).
+  and.push(...perimeterFilters(query));
   if (withStatus && query.statuses?.length) and.push({ status: { in: query.statuses } });
   if (query.urgency) and.push({ urgency: query.urgency });
   if (query.service) and.push({ service: query.service });

@@ -16,6 +16,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { displayName, sha256Hex, sniffType } from '../interventions/files.js';
 import { canFinance, discrepancyScope } from '../policy/finance.js';
 import type { Principal } from '../policy/policy.js';
+import { perimeterFilters } from '../stats/perimeter.js';
 import { actorOf } from '../policy/principal.js';
 import type { AppServices } from '../services.js';
 import { dayDate, isoDay, nextNumber, todayInParis } from './numbers.js';
@@ -41,11 +42,8 @@ export function discrepancyWhere(
   const and: Prisma.CashDiscrepancyWhereInput[] = [discrepancyScope(principal)];
   if (query.from) and.push({ date: { gte: dayDate(query.from) } });
   if (query.to) and.push({ date: { lte: dayDate(query.to) } });
-  if (query.storeIds?.length) and.push({ storeId: { in: query.storeIds } });
-  if (query.banner) and.push({ store: { banner: query.banner } });
-  if (query.regionalManagerId) and.push({ store: { regionalManagerId: query.regionalManagerId } });
-  if (query.regionalDirectorId)
-    and.push({ store: { regionalManager: { managerId: query.regionalDirectorId } } });
+  // Périmètre choisi à l'écran : bibliothèque commune (prompt 07, tâche 10).
+  and.push(...perimeterFilters(query));
   if (query.reason) and.push({ reason: query.reason });
   if (query.sign === 'positive') and.push({ amountCents: { gt: 0 } });
   if (query.sign === 'negative') and.push({ amountCents: { lt: 0 } });

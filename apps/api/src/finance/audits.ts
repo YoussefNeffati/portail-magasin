@@ -27,6 +27,7 @@ import { AppError } from '../errors.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { canFinance, financeAuditScope, isStoreView } from '../policy/finance.js';
 import type { Principal } from '../policy/policy.js';
+import { perimeterFilters } from '../stats/perimeter.js';
 import { actorOf } from '../policy/principal.js';
 import type { AppServices } from '../services.js';
 import { dayDate, isoDay, nextNumber, todayInParis } from './numbers.js';
@@ -182,12 +183,8 @@ export class FinanceAuditService {
     const and: Prisma.FinanceAuditWhereInput[] = [financeAuditScope(principal)];
     if (query.from) and.push({ auditDate: { gte: dayDate(query.from) } });
     if (query.to) and.push({ auditDate: { lte: dayDate(query.to) } });
-    if (query.storeIds?.length) and.push({ storeId: { in: query.storeIds } });
-    if (query.banner) and.push({ store: { banner: query.banner } });
-    if (query.regionalManagerId)
-      and.push({ store: { regionalManagerId: query.regionalManagerId } });
-    if (query.regionalDirectorId)
-      and.push({ store: { regionalManager: { managerId: query.regionalDirectorId } } });
+    // Périmètre choisi à l'écran : bibliothèque commune (prompt 07, tâche 10).
+    and.push(...perimeterFilters(query));
     if (query.status) and.push({ status: query.status });
     if (query.level) and.push({ level: query.level });
     return { AND: and };

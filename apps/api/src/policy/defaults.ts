@@ -52,6 +52,8 @@ const MATRIX: Readonly<Record<Permission, readonly Role[]>> = {
   // Contenus (phase 7, E4) : chaque service du siège édite les contenus de son espace ; les
   // contenus communs relèvent de l'administrateur.
   'content.edit': [...HQ, 'ADMIN'],
+  // L'annuaire des contacts est commun à tous les espaces : réservé à l'administrateur.
+  'contacts.edit': ['ADMIN'],
   'hr.requests.create': ['STORE', 'MRDR'],
   'hr.requests.process': ['HQ_HR', 'ADMIN'],
   admin: ['ADMIN'],
