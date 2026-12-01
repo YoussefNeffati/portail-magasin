@@ -80,6 +80,30 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  infra:
+    name: Infrastructure (Bicep, scripts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # Compilation et analyse (infra/bicepconfig.json : règles de sécurité en erreur). Aucune
+      # connexion à Azure n'est nécessaire.
+      - name: 'Bicep : modèle et modules'
+        run: |
+          az bicep install
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+
+      - name: 'Bicep : paramètres des environnements'
+        run: |
+          for file in infra/env/*.bicepparam; do
+            echo "${file}"
+            az bicep build-params --file "${file}" --stdout > /dev/null
+          done
+
+      - name: Scripts d'exploitation et de déploiement
+        run: shellcheck infra/scripts/*.sh scripts/exploitation/*.sh
+
   audit:
     name: Audit des dépendances
     runs-on: ubuntu-latest

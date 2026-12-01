@@ -1,0 +1,69 @@
+name: Déployer un environnement
+
+# Appelé par deploiement.yml. L'environnement GitHub porte :
+# - les règles de protection (relecteurs obligatoires pour recette et prod) ;
+# - les variables AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, AZURE_RESOURCE_GROUP,
+#   AZURE_WEBAPP_NAME, PORTAIL_URL (identifiants, pas des secrets).
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      artifact:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deployer:
+    name: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.PORTAIL_URL }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ inputs.artifact }}
+
+      - name: Connexion à Azure (fédération OIDC, sans secret)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # Avec un emplacement de préproduction : déploiement, migrations au démarrage, contrôle de
+      # santé, puis échange. Sans emplacement (dev) : déploiement direct et contrôle de santé.
+      - name: Déployer l'artefact
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          SITE: ${{ vars.AZURE_WEBAPP_NAME }}
+        run: |
+          if az webapp deployment slot list --resource-group "${RG}" --name "${SITE}" --query "[?name=='preprod']" -o tsv | grep -q .; then
+            az webapp deploy --resource-group "${RG}" --name "${SITE}" --slot preprod --src-path artifact.zip --type zip
+            ./infra/scripts/verifier-sante.sh "$(az webapp show --resource-group "${RG}" --name "${SITE}" --slot preprod --query defaultHostName -o tsv)"
+            az webapp deployment slot swap --resource-group "${RG}" --name "${SITE}" --slot preprod --target-slot production
+          else
+            az webapp deploy --resource-group "${RG}" --name "${SITE}" --src-path artifact.zip --type zip
+          fi
+
+      - name: Contrôle de santé (HTTPS)
+        run: ./infra/scripts/verifier-sante.sh "${PORTAIL_URL#https://}"
+        env:
+          PORTAIL_URL: ${{ vars.PORTAIL_URL }}
+
+      - name: Trace du déploiement
+        run: |
+          {
+            echo "### ${{ inputs.environment }} : ${{ inputs.artifact }}"
+            echo "Approuvé et lancé par ${{ github.actor }} ; adresse ${{ vars.PORTAIL_URL }}."
+          } >> "${GITHUB_STEP_SUMMARY}"

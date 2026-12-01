@@ -127,6 +127,16 @@ première connexion. Formats d'import : `docs/formats-import.md`.
   - guides d'une page par profil ;
   - vérification avant démarrage : `pnpm --filter @portail/api exec tsx scripts/pilote-verifier.ts <gescodes…>`.
 
+## Déploiement sur Azure
+
+- Infrastructure en code (Bicep) dans `infra/` : environnements `dev`, `recette` et `prod`, identité managée,
+  secrets en Key Vault, réseau privé en production (`docs/adr/0003-deploiement-azure.md`).
+- Depuis zéro, en une procédure : `./infra/scripts/paquet.sh artifact` puis
+  `./infra/scripts/deployer.sh <env> <groupe> artifact.zip` (`docs/exploitation/deploiement.md`).
+- Chaîne de déploiement : `dev` à chaque fusion ; `recette` et `prod` sur approbation tracée
+  (`.github/workflows/deploiement.yml`).
+- Bandeau « DÉMO » hors production (`APP_ENVIRONMENT`).
+
 ## Commandes
 
 | Commande                 | Rôle                                                                                            |
