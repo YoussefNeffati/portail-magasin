@@ -1,0 +1,85 @@
+name: Déploiement
+
+# Chaîne de déploiement (docs/exploitation/deploiement.md, ADR 0003) :
+# - un seul artefact construit par version, promu tel quel de dev à prod ;
+# - dev : automatique à chaque fusion sur main, une fois la CI verte ;
+# - recette puis prod : approbation d'une personne désignée (environnements GitHub protégés),
+#   tracée dans l'historique des déploiements ;
+# - connexion à Azure par fédération OIDC : aucun secret stocké dans GitHub. Les identifiants
+#   (client, locataire, abonnement) sont des variables d'environnement GitHub, pas des secrets.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploiement
+  cancel-in-progress: false
+
+jobs:
+  artefact:
+    name: Artefact
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: ./infra/scripts/paquet.sh artifact
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: portail-${{ github.event.workflow_run.head_sha || github.sha }}
+          path: artifact.zip
+          retention-days: 90
+          if-no-files-found: error
+
+  dev:
+    name: Déploiement dev
+    needs: artefact
+    uses: ./.github/workflows/deployer-environnement.yml
+    with:
+      environment: dev
+      artifact: portail-${{ github.event.workflow_run.head_sha || github.sha }}
+    permissions:
+      contents: read
+      id-token: write
+
+  recette:
+    name: Déploiement recette (approbation)
+    needs: dev
+    uses: ./.github/workflows/deployer-environnement.yml
+    with:
+      environment: recette
+      artifact: portail-${{ github.event.workflow_run.head_sha || github.sha }}
+    permissions:
+      contents: read
+      id-token: write
+
+  prod:
+    name: Déploiement prod (approbation)
+    needs: recette
+    uses: ./.github/workflows/deployer-environnement.yml
+    with:
+      environment: prod
+      artifact: portail-${{ github.event.workflow_run.head_sha || github.sha }}
+    permissions:
+      contents: read
+      id-token: write

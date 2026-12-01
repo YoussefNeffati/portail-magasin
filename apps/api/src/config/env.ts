@@ -78,6 +78,21 @@ const envSchema = z
     GRAPH_TENANT_ID: optionalText,
     GRAPH_CLIENT_ID: optionalText,
     GRAPH_CLIENT_SECRET: optionalText,
+    /** Boîte d'expédition par défaut et boîtes partagées autorisées (virgules), pour Graph. */
+    GRAPH_DEFAULT_SENDER: optionalText,
+    GRAPH_ALLOWED_SENDERS: optionalText,
+    /** Identité managée attribuée par l'utilisateur (sinon celle du système). */
+    AZURE_CLIENT_ID: optionalText,
+    /** Connexion à PostgreSQL : mot de passe de l'URL, ou jeton de l'identité managée (Azure). */
+    DATABASE_AUTH: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['password', 'managed-identity']).default('password'),
+    ),
+    /** Environnement affiché (bandeau « DÉMO » partout sauf en production). */
+    APP_ENVIRONMENT: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['local', 'dev', 'recette', 'prod']).default('local'),
+    ),
     BLOB_ACCOUNT_URL: optionalText,
     BLOB_CONTAINER: optionalText,
     /**
@@ -116,9 +131,17 @@ const envSchema = z
     };
     requireWhen(
       env.MAIL_PROVIDER === 'graph',
-      ['GRAPH_TENANT_ID', 'GRAPH_CLIENT_ID', 'GRAPH_CLIENT_SECRET'],
+      ['GRAPH_DEFAULT_SENDER', 'GRAPH_ALLOWED_SENDERS'],
       'MAIL_PROVIDER=graph',
     );
+    // Secret client : les trois valeurs ensemble, ou aucune (identité managée sur Azure).
+    const clientSecret = [env.GRAPH_TENANT_ID, env.GRAPH_CLIENT_ID, env.GRAPH_CLIENT_SECRET];
+    if (clientSecret.some(Boolean) && !clientSecret.every(Boolean))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GRAPH_CLIENT_SECRET'],
+        message: 'GRAPH_TENANT_ID, GRAPH_CLIENT_ID et GRAPH_CLIENT_SECRET vont ensemble',
+      });
     if (env.NODE_ENV === 'production') {
       // Revue de sécurité 2026-12 : les mails simulés écriraient les liens d'activation et de
       // réinitialisation (jetons) dans les journaux ou sur disque.

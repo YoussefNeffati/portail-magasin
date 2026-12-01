@@ -1,0 +1,76 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Garde-fous sur l'infrastructure en code (phase 9) : aucun secret dans les paramètres ni dans les
+ * réglages de l'application, et les invariants de la production (`docs/adr/0003`).
+ */
+const INFRA = fileURLToPath(new URL('../../../../infra', import.meta.url));
+const read = (path: string) => readFileSync(join(INFRA, path), 'utf8');
+const envFiles = readdirSync(join(INFRA, 'env')).filter((name) => name.endsWith('.bicepparam'));
+const SECRET_NAME = /(secret|password|motdepasse|token|apikey|connection|key\b)/i;
+
+/** Valeurs `param nom = valeur` d'un fichier de paramètres. */
+function params(file: string): Map<string, string> {
+  const values = new Map<string, string>();
+  for (const line of read(join('env', file)).split('\n')) {
+    const match = /^param\s+(\w+)\s*=\s*(.+)$/.exec(line.trim());
+    if (match?.[1] && match[2]) values.set(match[1], match[2].trim());
+  }
+  return values;
+}
+
+describe('infrastructure en code', () => {
+  it('trois environnements', () => {
+    expect(envFiles.sort()).toEqual(['dev.bicepparam', 'prod.bicepparam', 'recette.bicepparam']);
+  });
+
+  it.each(envFiles)('%s : aucun paramètre secret', (file) => {
+    for (const [name, value] of params(file)) {
+      expect(SECRET_NAME.test(name), `${file} : ${name}`).toBe(false);
+      // Pas de chaîne qui ressemble à une clé (longue suite base64 ou hexadécimale).
+      expect(value, `${file} : ${name}`).not.toMatch(/[A-Za-z0-9+/=]{40,}|[0-9a-f]{40,}/);
+    }
+    expect(read(join('env', file))).not.toMatch(/getSecret\(|BEGIN [A-Z ]*PRIVATE KEY/);
+  });
+
+  it('le modèle ne déclare aucun paramètre secret', () => {
+    const declared = [...read('main.bicep').matchAll(/^param\s+(\w+)/gm)].map((match) => match[1]);
+    expect(declared.filter((name) => name && SECRET_NAME.test(name))).toEqual([]);
+  });
+
+  it('les secrets de l’application ne sont que des références Key Vault', () => {
+    const application = read('modules/application.bicep');
+    for (const name of ['AUTH_SECRET_KEY', 'METRICS_TOKEN'])
+      expect(application).toMatch(
+        new RegExp(`${name}: '@Microsoft\\.KeyVault\\(SecretUri=\\$\\{keyVaultUri\\}secrets/`),
+      );
+    // Aucune chaîne de connexion avec mot de passe : identité managée.
+    expect(application).toMatch(/DATABASE_AUTH: 'managed-identity'/);
+    expect(application).not.toMatch(/postgresql:\/\/[^@'\s]+:[^@'\s]+@/);
+  });
+
+  it('production : réseau privé, antivirus réel exigé, sauvegardes et domaine', () => {
+    const prod = params('prod.bicepparam');
+    expect(prod.get('privateNetwork')).toBe('true');
+    expect(prod.get('allowSimulatedMalwareScanner')).toBe('false');
+    expect(prod.get('geoRedundantBackup')).toBe('true');
+    expect(Number(prod.get('backupRetentionDays'))).toBeGreaterThanOrEqual(30);
+    expect(prod.get('useSlot')).toBe('true');
+    expect(prod.get('customDomain')).toMatch(/^'[a-z0-9.-]+'$/);
+  });
+
+  it('stockage et coffre : aucune clé partagée, aucun accès public anonyme, purge interdite', () => {
+    const storage = read('modules/stockage.bicep');
+    expect(storage).toMatch(/allowSharedKeyAccess: false/);
+    expect(storage).toMatch(/allowBlobPublicAccess: false/);
+    expect(storage).toMatch(/publicAccess: 'None'/);
+    const vault = read('modules/coffre.bicep');
+    expect(vault).toMatch(/enablePurgeProtection: true/);
+    expect(vault).toMatch(/enableRbacAuthorization: true/);
+    const postgres = read('modules/postgres.bicep');
+    expect(postgres).toMatch(/passwordAuth: 'Disabled'/);
+  });
+});

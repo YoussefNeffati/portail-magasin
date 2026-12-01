@@ -1,4 +1,9 @@
-import { sessionResponseSchema, type SessionResponse, type SessionStage } from '@portail/shared';
+import {
+  sessionResponseSchema,
+  type AppEnvironment,
+  type SessionResponse,
+  type SessionStage,
+} from '@portail/shared';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, setCsrfToken } from '../api/client';
 import { AuthContext, type ActiveSession, type AuthState } from './auth-context';
@@ -8,8 +13,11 @@ const fetchSession = () => api('/auth/session', { schema: sessionResponseSchema 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthState['status']>('loading');
   const [session, setSession] = useState<ActiveSession | null>(null);
+  const [environment, setEnvironment] = useState<AppEnvironment | null>(null);
 
   const apply = useCallback((response: SessionResponse) => {
+    // Gardé d'une réponse à l'autre (une déconnexion locale ne le renvoie pas).
+    if (response.environment) setEnvironment(response.environment);
     if (response.authenticated) {
       setCsrfToken(response.csrfToken);
       setSession(response);
@@ -54,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       status,
       session,
+      environment,
       refresh,
       login,
       logout,
@@ -61,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session?.stage === 'ACTIVE' &&
         permissions.some((permission) => session.permissions.includes(permission)),
     }),
-    [status, session, refresh, login, logout],
+    [status, session, environment, refresh, login, logout],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

@@ -52,8 +52,14 @@ describeDb('authentification (intégration)', () => {
       const session = await client.get('/auth/session');
       expect(session.json()).toMatchObject({
         authenticated: true,
+        environment: 'local',
         stage: 'ACTIVE',
         user: { login: email },
+      });
+      // L'environnement est aussi servi sans session (bandeau « DÉMO » sur la page de connexion).
+      expect((await app.inject({ method: 'GET', url: '/auth/session' })).json()).toEqual({
+        authenticated: false,
+        environment: 'local',
       });
     });
 

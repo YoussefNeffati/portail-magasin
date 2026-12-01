@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { testConfig, testPrisma } from '../test/helpers.js';
-import { AdapterNotAvailableError, createAdapters } from './index.js';
+import { createAdapters } from './index.js';
 import { ConsoleMailProvider } from './mail/console-mail-provider.js';
 
 const logger = () => ({ info: vi.fn(), warn: vi.fn() });
@@ -34,20 +34,18 @@ describe('createAdapters', () => {
     expect(adapters.auth.name).toBe('local');
   });
 
-  it('refuse explicitement Graph et Blob tant qu’ils ne sont pas implémentés', () => {
-    const graph = testConfig({
+  it('choisit Graph et Blob par configuration (identité managée, aucun secret)', () => {
+    const azure = testConfig({
       MAIL_PROVIDER: 'graph',
-      GRAPH_TENANT_ID: 'fictif',
-      GRAPH_CLIENT_ID: 'fictif',
-      GRAPH_CLIENT_SECRET: 'fictif',
-    });
-    expect(() => createAdapters(graph, logger(), testPrisma())).toThrow(AdapterNotAvailableError);
-    const blob = testConfig({
+      GRAPH_DEFAULT_SENDER: 'portail@example.test',
+      GRAPH_ALLOWED_SENDERS: 'portail@example.test',
       FILE_STORAGE: 'blob',
-      BLOB_ACCOUNT_URL: 'https://fictif.example.test',
-      BLOB_CONTAINER: 'fictif',
+      BLOB_ACCOUNT_URL: 'https://fictif.blob.core.windows.net',
+      BLOB_CONTAINER: 'fichiers',
     });
-    expect(() => createAdapters(blob, logger(), testPrisma())).toThrow(AdapterNotAvailableError);
+    const adapters = createAdapters(azure, logger(), testPrisma());
+    expect(adapters.mail.name).toBe('graph');
+    expect(adapters.storage.name).toBe('blob');
   });
 
   it('avertit si les adaptateurs de développement tournent en production', () => {

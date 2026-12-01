@@ -6,12 +6,19 @@ import { GlobalSearch } from '../pages/pilotage/Search';
 import { NotificationBell } from './NotificationBell';
 
 export function AppLayout() {
-  const { session, hasPermission, logout } = useAuth();
+  const { session, environment, hasPermission, logout } = useAuth();
   const navigate = useNavigate();
   const active = session?.stage === 'ACTIVE';
 
   return (
     <>
+      {(environment === 'dev' || environment === 'recette') && (
+        <p className="environment-banner" role="note">
+          <strong>DÉMO</strong> – environnement de{' '}
+          {environment === 'dev' ? 'développement' : 'recette'} : données fictives uniquement, ne
+          saisissez aucune donnée réelle.
+        </p>
+      )}
       <a className="skip-link" href="#contenu">
         Aller au contenu
       </a>

@@ -1,8 +1,17 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from './generated/prisma/client.js';
 
-export function createPrismaClient(databaseUrl: string): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+/**
+ * Client Prisma. Sur Azure, `password` fournit le jeton Entra ID de l'identité managée à chaque
+ * nouvelle connexion (DATABASE_AUTH=managed-identity) : aucun mot de passe dans la configuration.
+ */
+export function createPrismaClient(
+  databaseUrl: string,
+  password?: () => Promise<string>,
+): PrismaClient {
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: databaseUrl, ...(password ? { password } : {}) }),
+  });
 }
 
 /** Ce dont `/ready` a besoin : savoir si la base répond, sans dépendre de Prisma dans les tests. */

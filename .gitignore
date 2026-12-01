@@ -36,3 +36,7 @@ apps/web/dev-dist/
 
 # Sauvegardes locales (jamais versionnées)
 /backups/
+
+# Artefact de déploiement (infra/scripts/paquet.sh)
+/artifact/
+/artifact.zip

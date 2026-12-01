@@ -36,7 +36,7 @@ describe('loadConfig', () => {
 
   it('exige les identifiants Graph quand MAIL_PROVIDER=graph', () => {
     expect(() => loadConfig({ ...TEST_ENV, MAIL_PROVIDER: 'graph' })).toThrow(
-      /GRAPH_CLIENT_SECRET : obligatoire quand MAIL_PROVIDER=graph/,
+      /GRAPH_DEFAULT_SENDER : obligatoire quand MAIL_PROVIDER=graph/,
     );
   });
 
@@ -56,9 +56,8 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       APP_BASE_URL: 'https://portail.example.test',
       MAIL_PROVIDER: 'graph',
-      GRAPH_TENANT_ID: 'fictif',
-      GRAPH_CLIENT_ID: 'fictif',
-      GRAPH_CLIENT_SECRET: 'fictif',
+      GRAPH_DEFAULT_SENDER: 'portail@example.test',
+      GRAPH_ALLOWED_SENDERS: 'portail@example.test',
       ALLOW_SIMULATED_MALWARE_SCANNER: 'true',
     };
 
@@ -88,5 +87,16 @@ describe('loadConfig', () => {
     it('ne fait confiance à aucun mandataire par défaut', () => {
       expect(loadConfig(production).TRUST_PROXY_HOPS).toBe(0);
     });
+  });
+
+  it('Graph : secret client complet ou absent (identité managée)', () => {
+    const graph = {
+      ...TEST_ENV,
+      MAIL_PROVIDER: 'graph',
+      GRAPH_DEFAULT_SENDER: 'portail@example.test',
+      GRAPH_ALLOWED_SENDERS: 'portail@example.test',
+    };
+    expect(loadConfig(graph).MAIL_PROVIDER).toBe('graph');
+    expect(() => loadConfig({ ...graph, GRAPH_CLIENT_ID: 'fictif' })).toThrow(/vont ensemble/);
   });
 });
