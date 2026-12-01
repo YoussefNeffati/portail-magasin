@@ -18,7 +18,9 @@ export type RateCategory = 'auth' | 'upload' | 'export' | 'search' | 'write' | '
 
 /** Requêtes autorisées par minute et par clé (utilisateur connecté, sinon adresse IP). */
 export const RATE_PER_MINUTE: Readonly<Record<RateCategory, number>> = {
-  auth: 60,
+  // Par adresse IP : les magasins peuvent sortir par une passerelle commune (rush du matin).
+  // La force brute reste bloquée par la limitation des échecs, en base (auth/throttle.ts).
+  auth: 300,
   upload: 30,
   export: 20,
   search: 60,
