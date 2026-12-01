@@ -97,7 +97,7 @@ export class SearchService {
         row.id,
         row.title,
         row.store ? storeLabel(row.store) : null,
-        `/documents?type=${row.type}`,
+        `/documentation?type=${row.type}`,
       ),
     );
   }
@@ -111,7 +111,9 @@ export class SearchService {
       orderBy: { name: 'asc' },
       take: SEARCH_LIMIT,
     });
-    return rows.map((row) => this.result('contacts', row.id, row.name, row.role, '/contacts'));
+    return rows.map((row) =>
+      this.result('contacts', row.id, row.name, row.role, '/contacts-utiles'),
+    );
   }
 
   private async interventions(principal: Principal, q: string) {

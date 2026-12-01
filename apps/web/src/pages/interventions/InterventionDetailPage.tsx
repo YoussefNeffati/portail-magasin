@@ -16,6 +16,7 @@ import { AttachmentList } from './AttachmentList';
 import { HeadquartersActions } from './HeadquartersActions';
 import { StoreReply } from './StoreReply';
 import { formatDateTime, formatDay, statusTone } from './labels';
+import { useRecordRecent } from '../home/recent';
 
 const detailResponseSchema = z.union([
   interventionTrackSchema.extend({ trackOnly: z.literal(true) }),
@@ -28,6 +29,14 @@ export function InterventionDetailPage() {
   const location = useLocation();
   const created = (location.state as { created?: string } | null)?.created;
   const { data, error, reload } = useApi(`/interventions/${id}`, detailResponseSchema);
+  useRecordRecent(
+    data && {
+      type: 'intervention',
+      resourceId: id,
+      label: `Demande ${data.number}`,
+      link: `/interventions/${id}`,
+    },
+  );
 
   if (error) return <Alert tone="error">{error}</Alert>;
   if (!data) return <p className="muted">Chargement…</p>;

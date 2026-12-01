@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { declarantSchema } from './declarant.js';
 import { bannerSchema } from './referentials.js';
-import { spaceSchema } from './roles.js';
+import { SPACE_LABELS, SPACES, spaceSchema } from './roles.js';
 
 const isoDate = z.iso.date();
 const optionalText = (max: number) =>
@@ -35,6 +35,11 @@ export const CONTENT_STATUS_LABELS: Readonly<Record<ContentStatus, string>> = {
 /** Espace d'un contenu ; « GENERAL » : contenus communs (modifiables par l'administrateur). */
 export const contentSpaceSchema = z.union([spaceSchema, z.literal('GENERAL')]);
 export type ContentSpace = z.infer<typeof contentSpaceSchema>;
+export const CONTENT_SPACES = ['GENERAL', ...SPACES] as const;
+export const CONTENT_SPACE_LABELS: Readonly<Record<ContentSpace, string>> = {
+  GENERAL: 'Commun',
+  ...SPACE_LABELS,
+};
 
 const slug = z
   .string()

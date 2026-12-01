@@ -128,7 +128,9 @@ describe('fiche côté siège', () => {
       'Sous la franchise (fictif).',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le statut' }));
-    const post = calls.find((call) => call.method === 'POST');
+    const post = calls.find(
+      (call) => call.method === 'POST' && call.path === `/legal/cases/${ID}/status`,
+    );
     expect(post?.body).toMatchObject({
       status: 'DEDUCTIBLE_NO_ACTION',
       reason: 'Sous la franchise (fictif).',
