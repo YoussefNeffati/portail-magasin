@@ -136,6 +136,8 @@ première connexion. Formats d'import : `docs/formats-import.md`.
 - Chaîne de déploiement : `dev` à chaque fusion ; `recette` et `prod` sur approbation tracée
   (`.github/workflows/deploiement.yml`).
 - Bandeau « DÉMO » hors production (`APP_ENVIRONMENT`).
+- Premier administrateur et entités juridiques : commande d'initialisation `apps/api/dist/initialiser.js`, à usage
+  unique ; puis import des comptes depuis « Comptes » (modèle Excel vierge, prévisualisation, liens d'activation).
 
 ## Commandes
 

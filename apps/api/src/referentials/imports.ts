@@ -23,7 +23,18 @@ import {
   UnreadableFileError,
   type RawRow,
 } from './excel.js';
-import { IMPORT_SPECS, type AnalyzedRow, type AnyImportSpec } from './import-specs.js';
+import { userImportSpec } from '../users/user-import-spec.js';
+import {
+  IMPORT_SPECS as REFERENTIAL_SPECS,
+  type AnalyzedRow,
+  type AnyImportSpec,
+} from './import-specs.js';
+
+/** Tous les imports : référentiels et comptes utilisateurs. */
+const IMPORT_SPECS: Readonly<Record<ImportKindKey, AnyImportSpec>> = {
+  ...REFERENTIAL_SPECS,
+  users: userImportSpec,
+};
 
 /** Une prévisualisation reste valable une heure. */
 const PREVIEW_TTL_MS = 3_600_000;
@@ -35,6 +46,7 @@ const DB_KIND: Readonly<Record<ImportKindKey, ImportKind>> = {
   providers: 'PROVIDERS',
   equipment: 'EQUIPMENT',
   'safe-funds': 'SAFE_FUNDS',
+  users: 'USERS',
 };
 const KIND_OF: Readonly<Record<ImportKind, ImportKindKey>> = {
   STORES: 'stores',
@@ -42,6 +54,7 @@ const KIND_OF: Readonly<Record<ImportKind, ImportKindKey>> = {
   PROVIDERS: 'providers',
   EQUIPMENT: 'equipment',
   SAFE_FUNDS: 'safe-funds',
+  USERS: 'users',
 };
 
 interface StoredBatch {
@@ -288,11 +301,19 @@ export class ImportService {
           },
           tx,
         );
-        return { created: applied.created.length, updated: applied.updated.length };
+        return { created: applied.created, updated: applied.updated.length };
       },
       { timeout: 60_000 },
     );
-    return result;
+    // Suites hors transaction (mails) : un échec est signalé, l'import reste acquis.
+    const notices = spec.afterCommit
+      ? await spec.afterCommit(result.created, { services: this.services, principal, request })
+      : [];
+    return {
+      created: result.created.length,
+      updated: result.updated,
+      ...(notices.length > 0 ? { notices } : {}),
+    };
   }
 }
 
@@ -312,6 +333,7 @@ const ANY_IMPORT = [
   'presta.edit',
   'inv.edit',
   'finance.safefund.edit',
+  'users.manage',
 ] as const;
 
 export const importRoutes: FastifyPluginCallbackZod<{ services: AppServices }> = (

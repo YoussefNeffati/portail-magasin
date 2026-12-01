@@ -215,6 +215,7 @@ enum ImportKind {
   PROVIDERS
   EQUIPMENT
   SAFE_FUNDS
+  USERS
 }
 
 enum ImportStatus {

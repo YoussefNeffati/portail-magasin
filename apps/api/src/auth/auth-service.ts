@@ -430,7 +430,7 @@ export class AuthService {
   /** Crée un lien d'activation (les précédents sont invalidés) et l'envoie par mail. */
   async sendActivation(
     userId: string,
-    request: FastifyRequest,
+    request: FastifyRequest | undefined,
     actor: { userId: string; login: string },
   ): Promise<void> {
     const { prisma, config, adapters, audit } = this.deps;
@@ -450,7 +450,7 @@ export class AuthService {
       actor,
       resourceType: 'user',
       resourceId: userId,
-      request,
+      ...(request ? { request } : {}),
     });
   }
 

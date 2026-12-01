@@ -32,7 +32,7 @@ export async function buildWorkbook(
         { header: 'Obligatoire', width: 12 },
         { header: 'Règle', width: 90 },
       ],
-      { band: false },
+      { band: false, reference: true },
     );
     for (const line of help) helpSheet.addRow([...line]);
   }

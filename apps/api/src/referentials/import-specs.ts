@@ -11,8 +11,11 @@ import {
   type PersonRole,
   type ProviderService,
 } from '@portail/shared';
+import type { FastifyRequest } from 'fastify';
 import type { Prisma } from '../generated/prisma/client.js';
 import { can, type Principal } from '../policy/policy.js';
+import type { AppServices } from '../services.js';
+import type { UserRowData } from '../users/user-import-spec.js';
 import { storeLinkIssues } from './coherence.js';
 import { normalizeHeader, type RawRow } from './excel.js';
 
@@ -52,6 +55,14 @@ export interface ImportSpec<T> {
   columns: readonly ColumnSpec[];
   analyze(rows: readonly RawRow[], context: AnalyzeContext): Promise<AnalyzedRow<T>[]>;
   /** Écrit les lignes validées dans la transaction et renvoie les identifiants touchés. */
+  /**
+   * Facultatif : suites après la validation de la transaction (mails…). Renvoie les messages à
+   * afficher ; un échec ici n'annule jamais l'import.
+   */
+  afterCommit?(
+    created: readonly { type: string; id: string; after: unknown }[],
+    context: { services: AppServices; principal: Principal; request: FastifyRequest },
+  ): Promise<string[]>;
   apply(
     rows: readonly AnalyzedRow<T>[],
     context: AnalyzeContext,
@@ -63,7 +74,7 @@ export interface ImportSpec<T> {
 
 // ─── Lecture des cellules ───────────────────────────────────────────────────────────────────────
 
-class RowReader {
+export class RowReader {
   readonly errors: RowError[] = [];
 
   constructor(private readonly row: RawRow) {}
@@ -199,10 +210,10 @@ function resolveEntity(
   return id ?? null;
 }
 
-const nonEmpty = (value: string | undefined): string | null =>
+export const nonEmpty = (value: string | undefined): string | null =>
   value === undefined || value === '' ? null : value;
 
-function duplicateCheck(
+export function duplicateCheck(
   rows: AnalyzedRow<unknown>[],
   keyOf: (index: number) => string | null,
   column: string,
@@ -1217,9 +1228,11 @@ export type AnyImportSpec =
   | ImportSpec<PersonRowData>
   | ImportSpec<ProviderRowData>
   | ImportSpec<EquipmentRowData>
-  | ImportSpec<SafeFundRowData>;
+  | ImportSpec<SafeFundRowData>
+  | ImportSpec<UserRowData>;
 
-export const IMPORT_SPECS: Readonly<Record<ImportKindKey, AnyImportSpec>> = {
+/** Référentiels ; les comptes utilisateurs sont ajoutés par le service d'import (imports.ts). */
+export const IMPORT_SPECS: Readonly<Record<Exclude<ImportKindKey, 'users'>, AnyImportSpec>> = {
   stores: storeImportSpec,
   people: peopleImportSpec,
   providers: providerImportSpec,

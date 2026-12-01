@@ -2,11 +2,13 @@ import { ROLE_LABELS, ROLES, userListResponseSchema, type Role } from '@portail/
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useApi } from '../../api/useApi';
+import { useAuth } from '../../auth/auth-context';
 import { Alert } from '../../components/Alert';
 import { displayName, formatDate } from './labels';
 
 /** Comptes : recherche, filtres, comptes inactifs depuis 90 jours, export pour la RH. */
 export function UsersPage() {
+  const { hasPermission } = useAuth();
   const [q, setQ] = useState('');
   const [role, setRole] = useState<Role | ''>('');
   const [status, setStatus] = useState<'active' | 'inactive' | 'all'>('active');
@@ -30,6 +32,11 @@ export function UsersPage() {
           <a className="button-secondary button-link" href="/admin/users/export.csv" download>
             Exporter les comptes actifs
           </a>
+          {hasPermission('users.manage') && (
+            <Link className="button-secondary button-link" to="/referentiels/import?type=users">
+              Importer des comptes
+            </Link>
+          )}
           <Link className="button-primary button-link" to="/admin/utilisateurs/nouveau">
             Nouveau compte
           </Link>

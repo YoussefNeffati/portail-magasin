@@ -238,6 +238,7 @@ export function AppRoutes() {
                   'presta.edit',
                   'inv.edit',
                   'finance.safefund.edit',
+                  'users.manage',
                 ]}
               >
                 <ImportPage />
