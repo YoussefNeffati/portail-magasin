@@ -38,10 +38,14 @@ const QUICK_ACTIONS: readonly Shortcut[] = [
 ];
 
 const SPACES: readonly Shortcut[] = [
-  { to: '/interventions', label: 'Interventions', permissions: ['di.view', 'di.own', 'track'] },
+  {
+    to: '/interventions',
+    label: 'Espace Interventions',
+    permissions: ['di.view', 'di.own', 'track'],
+  },
   {
     to: '/finance',
-    label: 'Flux financier',
+    label: 'Espace Flux financier',
     permissions: [
       'finance.discrepancy.view',
       'finance.discrepancy.create',
@@ -51,7 +55,7 @@ const SPACES: readonly Shortcut[] = [
   },
   {
     to: '/rh',
-    label: 'RH',
+    label: 'Espace RH',
     permissions: [
       'hr.sanction.create',
       'hr.sanction.view',
@@ -63,15 +67,15 @@ const SPACES: readonly Shortcut[] = [
   },
   {
     to: '/juridique',
-    label: 'Juridique',
+    label: 'Espace Juridique',
     permissions: ['legal.declare', 'legal.view', 'legal.edit', 'legal.analytics'],
   },
   { to: '/contenus', label: 'Procédures et fiches', permissions: [] },
-  { to: '/documentation', label: 'Documents', permissions: [] },
-  { to: '/formations', label: 'Formations', permissions: [] },
+  { to: '/documentation', label: 'Documents et DUERP', permissions: [] },
+  { to: '/formations', label: 'Formations et recrutement', permissions: [] },
   { to: '/contacts-utiles', label: 'Contacts utiles', permissions: [] },
-  { to: '/calendrier', label: 'Calendrier', permissions: [] },
-  { to: '/tableau-de-bord', label: 'Tableau de bord', permissions: [] },
+  { to: '/calendrier', label: 'Calendrier des échéances', permissions: [] },
+  { to: '/tableau-de-bord', label: 'Tableau de bord des indicateurs', permissions: [] },
 ];
 
 function addDays(day: string, days: number): string {

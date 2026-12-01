@@ -40,7 +40,10 @@ test('sinistre : déclaration magasin, suivi juridique, sous franchise ; magasin
   // 1. Le magasin déclare un dégât des eaux.
   const store = await browser.newPage();
   await login(store, STORE, storeCode(STORE));
-  await store.getByRole('link', { name: 'Juridique' }).click();
+  await store
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Juridique', exact: true })
+    .click();
   await store.getByRole('radio', { name: 'Sinistre' }).check();
   await store.getByLabel('Type de sinistre').selectOption('WATER_DAMAGE');
   await store.getByLabel('Circonstances').fill('Fuite fictive au plafond de la réserve.');
@@ -60,7 +63,10 @@ test('sinistre : déclaration magasin, suivi juridique, sous franchise ; magasin
   await legal.getByLabel('Code à 6 chiffres').fill(totp(key));
   await legal.getByRole('button', { name: 'Activer' }).click();
   await legal.getByRole('link', { name: 'Continuer' }).click();
-  await legal.getByRole('link', { name: 'Juridique', exact: true }).click();
+  await legal
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Juridique', exact: true })
+    .click();
   await legal.getByRole('link', { name: new RegExp(number) }).click();
   await expect(legal.getByRole('heading', { name: `Dossier ${number}` })).toBeVisible();
   const setStatus = async (label: string, fill?: () => Promise<void>) => {
