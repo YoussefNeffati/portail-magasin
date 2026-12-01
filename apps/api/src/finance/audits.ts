@@ -264,7 +264,7 @@ export class FinanceAuditService {
 
   private async load(principal: Principal, id: string): Promise<AuditRow> {
     const row = await this.services.prisma.financeAudit.findFirst({
-      where: { id, ...financeAuditScope(principal) },
+      where: { AND: [{ id }, financeAuditScope(principal)] },
       include: INCLUDE,
     });
     if (!row) throw new AppError('NOT_FOUND', 'Audit introuvable.');

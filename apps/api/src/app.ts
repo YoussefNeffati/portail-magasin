@@ -71,7 +71,13 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   const { config } = deps;
   const app = Fastify({
     ...(deps.logger ? { loggerInstance: deps.logger } : { logger: false }),
-    trustProxy: config.NODE_ENV === 'production',
+    // Seuls les N derniers mandataires sont crus (revue de sécurité 2026-12) : sinon un client
+    // choisit son adresse IP via X-Forwarded-For et contourne la limitation par IP.
+    // (équivalent de proxy-addr pour un nombre de sauts : on croit les `hops` premiers sauts)
+    trustProxy:
+      config.TRUST_PROXY_HOPS > 0
+        ? (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS
+        : false,
     bodyLimit: 1024 * 1024,
     logController: new LogController({ requestIdLogLabel: 'correlationId' }),
     genReqId(request) {

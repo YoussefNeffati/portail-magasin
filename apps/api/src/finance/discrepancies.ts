@@ -366,7 +366,7 @@ export class DiscrepancyService {
 
   async load(principal: Principal, id: string): Promise<Row> {
     const row = await this.services.prisma.cashDiscrepancy.findFirst({
-      where: { id, ...discrepancyScope(principal) },
+      where: { AND: [{ id }, discrepancyScope(principal)] },
       include: INCLUDE,
     });
     if (!row) throw new AppError('NOT_FOUND', 'Écart introuvable.');

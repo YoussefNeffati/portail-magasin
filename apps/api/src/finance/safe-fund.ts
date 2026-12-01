@@ -89,7 +89,7 @@ export class SafeFundService {
 
   private async load(principal: Principal, id: string) {
     const row = await this.services.prisma.safeFundReference.findFirst({
-      where: { id, ...safeFundScope(principal) },
+      where: { AND: [{ id }, safeFundScope(principal)] },
       include: {
         store: STORE_SELECT,
         movements: { orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] },

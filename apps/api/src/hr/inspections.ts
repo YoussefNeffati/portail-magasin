@@ -156,7 +156,7 @@ export class InspectionService {
 
   private async load(principal: Principal, id: string): Promise<Row> {
     const row = await this.services.prisma.laborInspectionVisit.findFirst({
-      where: { id, ...inspectionScope(principal) },
+      where: { AND: [{ id }, inspectionScope(principal)] },
       include: INCLUDE,
     });
     if (!row) throw new AppError('NOT_FOUND', 'Visite introuvable.');
