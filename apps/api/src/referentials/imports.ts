@@ -14,6 +14,7 @@ import { AppError } from '../errors.js';
 import type { ImportKind, Prisma } from '../generated/prisma/client.js';
 import { can, type Principal } from '../policy/policy.js';
 import { actorOf, requirePrincipal } from '../policy/principal.js';
+import { sendExport } from '../documents/export-kit.js';
 import type { AppServices } from '../services.js';
 import {
   buildWorkbook,
@@ -335,10 +336,7 @@ export const importRoutes: FastifyPluginCallbackZod<{ services: AppServices }> =
     async (request, reply) => {
       const { kind } = request.params;
       const file = await imports.template(requirePrincipal(request), kind);
-      return reply
-        .header('content-type', XLSX_CONTENT_TYPE)
-        .header('content-disposition', `attachment; filename="modele-import-${kind}.xlsx"`)
-        .send(file);
+      return sendExport(reply, { base: `modele-import-${kind}`, extension: 'xlsx', body: file });
     },
   );
 

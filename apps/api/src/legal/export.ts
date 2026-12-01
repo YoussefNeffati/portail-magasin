@@ -1,15 +1,10 @@
 import { formatEuros, LEGAL_KIND_LABELS, type LegalAnalytics } from '@portail/shared';
-import ExcelJS from 'exceljs';
-import { barChart, heading, line, PRIMARY, render } from '../documents/pdf.js';
-import { addNativeCharts, type ChartSpec } from '../documents/xlsx-charts.js';
+import { barChart, documentTitle, heading, line, render } from '../documents/pdf.js';
+import { EXCEL_FORMATS, exportWorkbook } from '../documents/export-kit.js';
+import type { ChartSpec } from '../documents/xlsx-charts.js';
 import { isoDay } from '../finance/numbers.js';
 
-const HEADER_FILL: ExcelJS.Fill = {
-  type: 'pattern',
-  pattern: 'solid',
-  fgColor: { argb: 'FF1D4F7A' },
-};
-const EUROS = '#,##0.00 "€"';
+const EUROS = EXCEL_FORMATS.euros;
 
 export interface LegalExportRow {
   number: string;
@@ -28,10 +23,9 @@ export interface LegalExportRow {
 export async function buildLegalWorkbook(
   rows: readonly LegalExportRow[],
   withDeductible: boolean,
+  scopeLabel?: string,
 ): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Portail magasin';
-  const sheet = workbook.addWorksheet('Déclarations', { views: [{ state: 'frozen', ySplit: 1 }] });
+  const book = exportWorkbook({ title: 'Déclarations juridiques', space: 'LEGAL', scopeLabel });
   const columns = [
     { header: 'Numéro', width: 16 },
     { header: 'Type', width: 26 },
@@ -41,13 +35,10 @@ export async function buildLegalWorkbook(
     { header: 'Magasin', width: 26 },
     { header: 'Statut', width: 26 },
     { header: 'Référence assureur', width: 18 },
-    { header: 'Indemnisation', width: 14, style: { numFmt: EUROS } },
-    ...(withDeductible ? [{ header: 'Franchise', width: 14, style: { numFmt: EUROS } }] : []),
+    { header: 'Indemnisation', width: 14, format: EUROS },
+    ...(withDeductible ? [{ header: 'Franchise', width: 14, format: EUROS }] : []),
   ];
-  sheet.columns = columns;
-  const header = sheet.getRow(1);
-  header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  header.fill = HEADER_FILL;
+  const sheet = book.listSheet('Déclarations', columns);
   for (const row of rows) {
     const line = sheet.addRow([
       row.number,
@@ -61,19 +52,17 @@ export async function buildLegalWorkbook(
       row.compensationCents === null ? null : row.compensationCents / 100,
       ...(withDeductible ? [row.deductibleCents === null ? null : row.deductibleCents / 100] : []),
     ]);
-    line.getCell(4).numFmt = 'dd/mm/yyyy';
+    line.getCell(4).numFmt = EXCEL_FORMATS.date;
   }
-  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  return book.finalize();
 }
 
-export async function buildLegalAnalyticsWorkbook(stats: LegalAnalytics): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Portail magasin';
-  const sheet = workbook.addWorksheet('Synthèse');
-  sheet.columns = [{ width: 36 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 16 }];
-  sheet.getCell(1, 1).value = 'Analyses juridiques';
-  sheet.getCell(1, 1).font = { bold: true, size: 14 };
+export async function buildLegalAnalyticsWorkbook(
+  stats: LegalAnalytics,
+  scopeLabel?: string,
+): Promise<Buffer> {
+  const book = exportWorkbook({ title: 'Analyses juridiques', space: 'LEGAL', scopeLabel });
+  const sheet = book.summarySheet('Synthèse', 'Analyses juridiques', [36, 12, 12, 12, 16]);
   sheet.getRow(2).values = ['Déclarations', stats.count];
   sheet.getRow(3).values = ['En cours', stats.open];
   sheet.getRow(4).values = ['Montants indemnisés', stats.compensationCents / 100];
@@ -132,33 +121,31 @@ export async function buildLegalAnalyticsWorkbook(stats: LegalAnalytics): Promis
   stats.hygieneLevels.forEach((item, index) => {
     sheet.getRow(row + 1 + index).values = [item.label, item.count];
   });
-  return addNativeCharts(Buffer.from(await workbook.xlsx.writeBuffer()), charts);
+  return book.finalize(charts);
 }
 
 export function buildLegalAnalyticsPdf(stats: LegalAnalytics, scopeLabel: string): Promise<Buffer> {
-  return render((doc) => {
-    doc.fillColor(PRIMARY).font('Helvetica-Bold').fontSize(18).text('Analyses juridiques');
-    doc
-      .fillColor('black')
-      .font('Helvetica')
-      .fontSize(10)
-      .text(`Périmètre : ${scopeLabel}`)
-      .text(`Édité le ${new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}`);
-    heading(doc, 'Synthèse');
-    line(doc, 'Déclarations', String(stats.count));
-    line(doc, 'En cours', String(stats.open));
-    line(doc, 'Montants indemnisés', formatEuros(stats.compensationCents));
-    if (stats.deductibleCents !== undefined)
-      line(doc, 'Franchises', formatEuros(stats.deductibleCents));
-    for (const item of stats.byKind)
-      line(
-        doc,
-        `Délai moyen de clôture – ${item.label}`,
-        item.avgDaysToClose === null ? null : `${String(item.avgDaysToClose)} jours`,
-      );
-    barChart(doc, 'Par type', stats.byKind);
-    barChart(doc, 'Sinistres par type', stats.claimsByType);
-    barChart(doc, 'Niveaux d’hygiène annoncés', stats.hygieneLevels);
-    barChart(doc, 'Services de contrôle', stats.hygieneAuthorities);
-  }, 'Analyses juridiques');
+  return render(
+    (doc) => {
+      documentTitle(doc, 'Analyses juridiques', { space: 'LEGAL', scopeLabel });
+      heading(doc, 'Synthèse');
+      line(doc, 'Déclarations', String(stats.count));
+      line(doc, 'En cours', String(stats.open));
+      line(doc, 'Montants indemnisés', formatEuros(stats.compensationCents));
+      if (stats.deductibleCents !== undefined)
+        line(doc, 'Franchises', formatEuros(stats.deductibleCents));
+      for (const item of stats.byKind)
+        line(
+          doc,
+          `Délai moyen de clôture – ${item.label}`,
+          item.avgDaysToClose === null ? null : `${String(item.avgDaysToClose)} jours`,
+        );
+      barChart(doc, 'Par type', stats.byKind);
+      barChart(doc, 'Sinistres par type', stats.claimsByType);
+      barChart(doc, 'Niveaux d’hygiène annoncés', stats.hygieneLevels);
+      barChart(doc, 'Services de contrôle', stats.hygieneAuthorities);
+    },
+    'Analyses juridiques',
+    { space: 'LEGAL' },
+  );
 }

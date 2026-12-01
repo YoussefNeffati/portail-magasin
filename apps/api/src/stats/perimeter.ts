@@ -1,3 +1,4 @@
+import { BANNER_LABELS } from '@portail/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 
 export interface PerimeterFilters {
@@ -38,4 +39,28 @@ export function storePerimeter(query: PerimeterFilters): Prisma.StoreWhereInput 
       query.regionalDirectorId ? { regionalManager: { managerId: query.regionalDirectorId } } : {},
     ],
   };
+}
+
+const frenchDay = (value: string) => value.split('-').reverse().join('/');
+
+/**
+ * Périmètre et période en clair, repris tels quels dans les fichiers exportés (bandeau, feuille
+ * « Informations », titre des PDF) : le fichier dit ce que l'écran montrait.
+ */
+export function perimeterLabel(
+  query: PerimeterFilters & { from?: string | undefined; to?: string | undefined },
+): string {
+  const period =
+    [query.from ? `du ${frenchDay(query.from)}` : '', query.to ? `au ${frenchDay(query.to)}` : '']
+      .filter(Boolean)
+      .join(' ') || 'toutes périodes';
+  const parts = [
+    'magasins de votre périmètre',
+    query.banner ? `enseigne ${BANNER_LABELS[query.banner]}` : '',
+    query.regionalDirectorId ? 'DR sélectionné' : '',
+    query.regionalManagerId ? 'MR sélectionné' : '',
+    query.storeIds?.length ? `${String(query.storeIds.length)} magasin(s) sélectionné(s)` : '',
+    period,
+  ];
+  return parts.filter(Boolean).join(', ');
 }

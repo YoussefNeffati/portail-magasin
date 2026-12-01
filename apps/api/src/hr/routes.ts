@@ -19,13 +19,14 @@ import {
   sanctionTransitionSchema,
   type HrAdminSettings,
 } from '@portail/shared';
-import type { FastifyReply } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../errors.js';
 import { MAX_ATTACHMENT_BYTES } from '../interventions/files.js';
 import { actorOf, requirePrincipal } from '../policy/principal.js';
+import { sendExport } from '../documents/export-kit.js';
 import type { AppServices } from '../services.js';
+import { perimeterLabel } from '../stats/perimeter.js';
 import { hrRecipientsKey } from '../settings/settings-service.js';
 import type { HrComplianceService } from './compliance.js';
 import { buildHrStatsPdf, buildHrStatsWorkbook } from './export.js';
@@ -34,18 +35,9 @@ import type { SanctionService } from './sanctions.js';
 
 const idParams = z.object({ id: z.uuid() });
 const noContent = { 204: z.null() };
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const STATUS_READ = ['hr.sanction.create', 'hr.sanction.view', 'hr.sanction.process'] as const;
 const DETAIL_READ = ['hr.sanction.view', 'hr.sanction.process'] as const;
 const INSPECTION_READ = ['hr.inspection.view', 'hr.inspection.process'] as const;
-
-function sendFile(reply: FastifyReply, type: string, name: string, body: Buffer) {
-  return reply
-    .header('content-type', type)
-    .header('content-disposition', `attachment; filename="${encodeURIComponent(name)}"`)
-    .header('cache-control', 'private, no-store')
-    .send(body);
-}
 
 export interface HrModule {
   sanctions: SanctionService;
@@ -296,12 +288,11 @@ export function hrRoutes(module: HrModule): FastifyPluginCallbackZod<{ services:
           metadata: { query: request.query },
           request,
         });
-        return sendFile(
-          reply,
-          XLSX,
-          'sanctions-statistiques.xlsx',
-          await buildHrStatsWorkbook(stats),
-        );
+        return sendExport(reply, {
+          base: 'sanctions-statistiques',
+          extension: 'xlsx',
+          body: await buildHrStatsWorkbook(stats, perimeterLabel(request.query)),
+        });
       },
     );
 
@@ -322,12 +313,11 @@ export function hrRoutes(module: HrModule): FastifyPluginCallbackZod<{ services:
           metadata: { query: request.query },
           request,
         });
-        return sendFile(
-          reply,
-          'application/pdf',
-          'sanctions-statistiques.pdf',
-          await buildHrStatsPdf(stats, 'vos magasins'),
-        );
+        return sendExport(reply, {
+          base: 'sanctions-statistiques',
+          extension: 'pdf',
+          body: await buildHrStatsPdf(stats, perimeterLabel(request.query)),
+        });
       },
     );
 

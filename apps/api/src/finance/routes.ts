@@ -24,13 +24,15 @@ import {
   safeFundSummarySchema,
   sanctionPrefillSchema,
 } from '@portail/shared';
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { sendExport } from '../documents/export-kit.js';
 import { AppError } from '../errors.js';
 import type { Principal } from '../policy/policy.js';
 import { actorOf, requirePrincipal } from '../policy/principal.js';
 import type { AppServices } from '../services.js';
+import { perimeterLabel } from '../stats/perimeter.js';
 import { financeMailboxKey, financeRecipientsKey } from '../settings/settings-service.js';
 import type { FinanceAuditService } from './audits.js';
 import { DiscrepancyService } from './discrepancies.js';
@@ -44,7 +46,6 @@ import { SafeFundService } from './safe-fund.js';
 
 const idParams = z.object({ id: z.uuid() });
 const noContent = { 204: z.null() };
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 /** Deux pièces de 3 Mo encodées en base64, plus le reste du formulaire. */
 const DISCREPANCY_BODY_LIMIT = 9 * 1024 * 1024;
 const AUDIT_READ = [
@@ -56,27 +57,6 @@ const GROUP_LABELS = { banner: 'enseigne', manager: 'MR', director: 'DR', month:
 const auditStatsQuery = financeAuditListQuerySchema.extend({
   groupBy: z.enum(['banner', 'manager', 'director', 'month']).default('banner'),
 });
-
-function periodLabel(query: { from?: string | undefined; to?: string | undefined }): string {
-  const format = (value: string) => value.split('-').reverse().join('/');
-  return (
-    [query.from ? `du ${format(query.from)}` : '', query.to ? `au ${format(query.to)}` : '']
-      .filter(Boolean)
-      .join(' ') || 'toutes périodes'
-  );
-}
-
-function sendFile(reply: FastifyReply, type: string, name: string, body: Buffer, inline = false) {
-  return reply
-    .header('content-type', type)
-    .header(
-      'content-disposition',
-      `${inline ? 'inline' : 'attachment'}; filename="${encodeURIComponent(name)}"`,
-    )
-    .header('cache-control', 'private, no-store')
-    .header('x-content-type-options', 'nosniff')
-    .send(body);
-}
 
 /** Flux financier (prompt 04) : écarts de caisse, fonds de coffre, audits de magasin. */
 export function financeRoutes(module: {
@@ -196,17 +176,16 @@ export function financeRoutes(module: {
           discrepancies.list(principal, request.query, 5000),
           discrepancies.stats(principal, request.query),
         ]);
-        const file = await buildDiscrepanciesWorkbook(list.items, stats);
+        const file = await buildDiscrepanciesWorkbook(
+          list.items,
+          stats,
+          perimeterLabel(request.query),
+        );
         await recordExport(principal, request, 'cash-discrepancies', {
           rows: list.items.length,
           query: request.query,
         });
-        return sendFile(
-          reply,
-          XLSX,
-          `ecarts-de-caisse-${new Date().toISOString().slice(0, 10)}.xlsx`,
-          file,
-        );
+        return sendExport(reply, { base: 'ecarts-de-caisse', extension: 'xlsx', body: file });
       },
     );
 
@@ -219,14 +198,15 @@ export function financeRoutes(module: {
       async (request, reply) => {
         const principal = requirePrincipal(request);
         const stats = await discrepancies.stats(principal, request.query);
-        const pdf = await buildDiscrepancyStatsPdf(
-          stats,
-          `vos magasins, ${periodLabel(request.query)}`,
-        );
+        const pdf = await buildDiscrepancyStatsPdf(stats, perimeterLabel(request.query));
         await recordExport(principal, request, 'cash-discrepancies-stats', {
           query: request.query,
         });
-        return sendFile(reply, 'application/pdf', 'ecarts-de-caisse-statistiques.pdf', pdf);
+        return sendExport(reply, {
+          base: 'ecarts-de-caisse-statistiques',
+          extension: 'pdf',
+          body: pdf,
+        });
       },
     );
 
@@ -313,17 +293,12 @@ export function financeRoutes(module: {
       async (request, reply) => {
         const principal = requirePrincipal(request);
         const items = await safeFunds.list(principal, request.query);
-        const file = await buildSafeFundsWorkbook(items);
+        const file = await buildSafeFundsWorkbook(items, perimeterLabel(request.query));
         await recordExport(principal, request, 'safe-funds', {
           rows: items.length,
           query: request.query,
         });
-        return sendFile(
-          reply,
-          XLSX,
-          `fonds-de-coffre-${new Date().toISOString().slice(0, 10)}.xlsx`,
-          file,
-        );
+        return sendExport(reply, { base: 'fonds-de-coffre', extension: 'xlsx', body: file });
       },
     );
 
@@ -469,7 +444,12 @@ export function financeRoutes(module: {
           actionPlans: detail.actionPlans,
         });
         await recordExport(principal, request, 'finance-audit', { id: detail.id });
-        return sendFile(reply, 'application/pdf', `audit-${detail.number}.pdf`, pdf, true);
+        return sendExport(reply, {
+          base: `audit-${detail.number}`,
+          extension: 'pdf',
+          body: pdf,
+          inline: true,
+        });
       },
     );
 
@@ -501,12 +481,13 @@ export function financeRoutes(module: {
           list.items,
           stats,
           GROUP_LABELS[request.query.groupBy],
+          perimeterLabel(request.query),
         );
         await recordExport(principal, request, 'finance-audits', {
           rows: list.items.length,
           query: request.query,
         });
-        return sendFile(reply, XLSX, `audits-${new Date().toISOString().slice(0, 10)}.xlsx`, file);
+        return sendExport(reply, { base: 'audits', extension: 'xlsx', body: file });
       },
     );
 
@@ -521,11 +502,11 @@ export function financeRoutes(module: {
         const stats = await audits.stats(principal, request.query, request.query.groupBy);
         const pdf = await buildAuditStatsPdf(
           stats,
-          `vos magasins, ${periodLabel(request.query)}`,
+          perimeterLabel(request.query),
           GROUP_LABELS[request.query.groupBy],
         );
         await recordExport(principal, request, 'finance-audits-stats', { query: request.query });
-        return sendFile(reply, 'application/pdf', 'audits-statistiques.pdf', pdf);
+        return sendExport(reply, { base: 'audits-statistiques', extension: 'pdf', body: pdf });
       },
     );
 

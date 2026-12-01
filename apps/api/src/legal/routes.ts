@@ -16,14 +16,15 @@ import {
   safetyActionSchema,
   safetyActionUpdateSchema,
 } from '@portail/shared';
-import type { FastifyReply } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../errors.js';
 import { MAX_ATTACHMENT_BYTES } from '../interventions/files.js';
 import { canSeeDeductible } from '../policy/legal.js';
 import { actorOf, requirePrincipal } from '../policy/principal.js';
+import { sendExport } from '../documents/export-kit.js';
 import type { AppServices } from '../services.js';
+import { perimeterLabel } from '../stats/perimeter.js';
 import { legalRecipientsKey } from '../settings/settings-service.js';
 import { LegalCaseService } from './cases.js';
 import {
@@ -35,17 +36,8 @@ import { SafetyActionService } from './safety.js';
 
 const idParams = z.object({ id: z.uuid() });
 const noContent = { 204: z.null() };
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const VIEW = ['legal.view', 'legal.edit'] as const;
 const ANY = ['legal.declare', 'legal.view', 'legal.edit'] as const;
-
-function sendFile(reply: FastifyReply, type: string, name: string, body: Buffer) {
-  return reply
-    .header('content-type', type)
-    .header('content-disposition', `attachment; filename="${encodeURIComponent(name)}"`)
-    .header('cache-control', 'private, no-store')
-    .send(body);
-}
 
 /** Juridique (prompt 06) : déclarations, suivi, analyses, commission de sécurité. */
 export const legalRoutes: FastifyPluginCallbackZod<{ services: AppServices }> = (
@@ -263,6 +255,7 @@ export const legalRoutes: FastifyPluginCallbackZod<{ services: AppServices }> = 
           deductibleCents: row.deductibleCents,
         })),
         canSeeDeductible(principal),
+        perimeterLabel(request.query),
       );
       await services.audit.record({
         action: 'export',
@@ -272,12 +265,7 @@ export const legalRoutes: FastifyPluginCallbackZod<{ services: AppServices }> = 
         metadata: { rows: rows.length, query: request.query },
         request,
       });
-      return sendFile(
-        reply,
-        XLSX,
-        `declarations-juridiques-${new Date().toISOString().slice(0, 10)}.xlsx`,
-        file,
-      );
+      return sendExport(reply, { base: 'declarations-juridiques', extension: 'xlsx', body: file });
     },
   );
 
@@ -309,12 +297,11 @@ export const legalRoutes: FastifyPluginCallbackZod<{ services: AppServices }> = 
         metadata: { query: request.query },
         request,
       });
-      return sendFile(
-        reply,
-        XLSX,
-        'analyses-juridiques.xlsx',
-        await buildLegalAnalyticsWorkbook(stats),
-      );
+      return sendExport(reply, {
+        base: 'analyses-juridiques',
+        extension: 'xlsx',
+        body: await buildLegalAnalyticsWorkbook(stats, perimeterLabel(request.query)),
+      });
     },
   );
 
@@ -335,12 +322,11 @@ export const legalRoutes: FastifyPluginCallbackZod<{ services: AppServices }> = 
         metadata: { query: request.query },
         request,
       });
-      return sendFile(
-        reply,
-        'application/pdf',
-        'analyses-juridiques.pdf',
-        await buildLegalAnalyticsPdf(stats, 'vos magasins'),
-      );
+      return sendExport(reply, {
+        base: 'analyses-juridiques',
+        extension: 'pdf',
+        body: await buildLegalAnalyticsPdf(stats, perimeterLabel(request.query)),
+      });
     },
   );
 

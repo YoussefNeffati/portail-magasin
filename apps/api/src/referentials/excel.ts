@@ -1,47 +1,42 @@
 import ExcelJS from 'exceljs';
+import { exportWorkbook } from '../documents/export-kit.js';
 
 export interface SheetColumn {
   header: string;
   width?: number;
 }
 
-const HEADER_FILL: ExcelJS.Fill = {
-  type: 'pattern',
-  pattern: 'solid',
-  fgColor: { argb: 'FF1D4F7A' },
-};
-
-/** Classeur mis en forme : en-tête figé, filtres, largeurs ; une feuille d'aide facultative. */
+/**
+ * Classeur des référentiels, par le kit d'export : en-tête en ligne 1, **sans bandeau**, pour
+ * rester relisible par l'import ; une feuille d'aide facultative.
+ */
 export async function buildWorkbook(
   sheetName: string,
   columns: readonly SheetColumn[],
   rows: readonly (readonly (string | number | null)[])[],
   help?: readonly (readonly string[])[],
 ): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Portail magasin';
-  workbook.created = new Date();
-  const sheet = workbook.addWorksheet(sheetName, { views: [{ state: 'frozen', ySplit: 1 }] });
-  sheet.columns = columns.map((column) => ({ header: column.header, width: column.width ?? 20 }));
-  const header = sheet.getRow(1);
-  header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  header.fill = HEADER_FILL;
-  header.alignment = { vertical: 'middle', wrapText: true };
-  header.height = 30;
+  const book = exportWorkbook({ title: `Référentiel – ${sheetName}`, space: 'GENERAL' });
+  const sheet = book.listSheet(
+    sheetName,
+    columns.map((column) => ({ header: column.header, width: column.width ?? 20 })),
+    { band: false },
+  );
   for (const row of rows) sheet.addRow([...row]);
-  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
 
   if (help) {
-    const helpSheet = workbook.addWorksheet('Aide');
-    helpSheet.columns = [
-      { header: 'Colonne', width: 28 },
-      { header: 'Obligatoire', width: 12 },
-      { header: 'Règle', width: 90 },
-    ];
-    helpSheet.getRow(1).font = { bold: true };
+    const helpSheet = book.listSheet(
+      'Aide',
+      [
+        { header: 'Colonne', width: 28 },
+        { header: 'Obligatoire', width: 12 },
+        { header: 'Règle', width: 90 },
+      ],
+      { band: false },
+    );
     for (const line of help) helpSheet.addRow([...line]);
   }
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  return book.finalize();
 }
 
 export interface RawRow {

@@ -60,56 +60,61 @@ export class PrintableService {
       value
         ? `${value.firstName} ${value.lastName}${value.phone ? ` – ${value.phone}` : ''}${value.email ? ` – ${value.email}` : ''}`
         : null;
-    return render((doc) => {
-      doc
-        .fillColor(PRIMARY)
-        .font('Helvetica-Bold')
-        .fontSize(18)
-        .text('Affichages obligatoires')
-        .fillColor('black');
-      doc
-        .font('Helvetica')
-        .fontSize(10)
-        .text(`${store.legalEntity.name} – magasin ${store.gescode} ${store.name}`);
-      heading(doc, 'Coordonnées du magasin');
-      line(
-        doc,
-        'Adresse',
-        [store.addressLine, [store.postalCode, store.city].filter(Boolean).join(' ')]
-          .filter(Boolean)
-          .join(', ') || null,
-      );
-      line(doc, 'Téléphone', store.phone);
-      line(doc, 'Horaires', store.openingHours);
-      line(doc, 'Manager régional', person(store.regionalManager));
-      line(doc, 'Chargé(e) RH', person(store.hrOfficer));
-      line(doc, 'Convention collective', store.collectiveAgreement);
-      if (!page) {
-        heading(doc, 'Textes à afficher');
-        doc.text('Le texte des affichages obligatoires n’a pas encore été fourni par la RH.');
-        return;
-      }
-      if (page.status !== 'VALIDATED') {
+    return render(
+      (doc) => {
+        doc
+          .fillColor(PRIMARY)
+          .font('Helvetica-Bold')
+          .fontSize(18)
+          .text('Affichages obligatoires')
+          .fillColor('black');
+        doc
+          .font('Helvetica')
+          .fontSize(10)
+          .text(`${store.legalEntity.name} – magasin ${store.gescode} ${store.name}`);
+        heading(doc, 'Coordonnées du magasin');
+        line(
+          doc,
+          'Adresse',
+          [store.addressLine, [store.postalCode, store.city].filter(Boolean).join(' ')]
+            .filter(Boolean)
+            .join(', ') || null,
+        );
+        line(doc, 'Téléphone', store.phone);
+        line(doc, 'Horaires', store.openingHours);
+        line(doc, 'Manager régional', person(store.regionalManager));
+        line(doc, 'Chargé(e) RH', person(store.hrOfficer));
+        line(doc, 'Convention collective', store.collectiveAgreement);
+        if (!page) {
+          heading(doc, 'Textes à afficher');
+          doc.text('Le texte des affichages obligatoires n’a pas encore été fourni par la RH.');
+          return;
+        }
+        if (page.status !== 'VALIDATED') {
+          doc
+            .moveDown()
+            .fillColor('#b91c1c')
+            .font('Helvetica-Bold')
+            .text('EN ATTENTE DE VALIDATION')
+            .fillColor('black')
+            .font('Helvetica');
+        }
+        heading(doc, page.title);
+        for (const item of markdownToPlainLines(page.body)) {
+          if (item.heading)
+            doc.moveDown(0.4).font('Helvetica-Bold').text(item.text).font('Helvetica');
+          else doc.text(item.text);
+        }
         doc
           .moveDown()
-          .fillColor('#b91c1c')
-          .font('Helvetica-Bold')
-          .text('EN ATTENTE DE VALIDATION')
-          .fillColor('black')
-          .font('Helvetica');
-      }
-      heading(doc, page.title);
-      for (const item of markdownToPlainLines(page.body)) {
-        if (item.heading)
-          doc.moveDown(0.4).font('Helvetica-Bold').text(item.text).font('Helvetica');
-        else doc.text(item.text);
-      }
-      doc
-        .moveDown()
-        .fontSize(8)
-        .fillColor('#52606d')
-        .text(`Version ${String(page.version)} du ${page.updatedAt.toLocaleDateString('fr-FR')}`);
-    }, `Affichages obligatoires – ${store.gescode}`);
+          .fontSize(8)
+          .fillColor('#52606d')
+          .text(`Version ${String(page.version)} du ${page.updatedAt.toLocaleDateString('fr-FR')}`);
+        // Document destiné à l'affichage en magasin : pas de mention de confidentialité.
+      },
+      `Affichages obligatoires – ${store.gescode}`,
+      { confidential: false },
+    );
   }
 
   /** Formulaire d'accident : en-tête pré-rempli, rubriques génériques à compléter à la main. */

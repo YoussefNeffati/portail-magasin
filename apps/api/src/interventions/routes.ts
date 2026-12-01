@@ -27,7 +27,9 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../errors.js';
 import { actorOf, requirePrincipal } from '../policy/principal.js';
+import { sendExport } from '../documents/export-kit.js';
 import type { AppServices } from '../services.js';
+import { perimeterLabel } from '../stats/perimeter.js';
 import { mailboxKey } from '../settings/settings-service.js';
 import { AttachmentService } from './attachments.js';
 import { buildInterventionsWorkbook } from './export.js';
@@ -40,7 +42,6 @@ import type { WorkOrderService } from './work-orders.js';
 const READ = ['di.view', 'di.own', 'track'] as const;
 const idParams = z.object({ id: z.uuid() });
 const noContent = { 204: z.null() };
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export interface InterventionModule {
   interventions: InterventionService;
@@ -418,11 +419,7 @@ export function interventionRoutes(
           request.params.id,
           request.query.message ?? null,
         );
-        return reply
-          .header('content-type', 'application/pdf')
-          .header('content-disposition', 'inline; filename="apercu-bon.pdf"')
-          .header('cache-control', 'no-store')
-          .send(pdf);
+        return sendExport(reply, { base: 'apercu-bon', extension: 'pdf', body: pdf, inline: true });
       },
     );
 
@@ -527,7 +524,11 @@ export function interventionRoutes(
       async (request, reply) => {
         const principal = requirePrincipal(request);
         const { rows } = await queries.list(principal, request.query, 5000);
-        const file = await buildInterventionsWorkbook(principal, rows);
+        const file = await buildInterventionsWorkbook(
+          principal,
+          rows,
+          perimeterLabel(request.query),
+        );
         await services.audit.record({
           action: 'export',
           outcome: 'SUCCESS',
@@ -536,14 +537,7 @@ export function interventionRoutes(
           metadata: { rows: rows.length, query: request.query },
           request,
         });
-        return reply
-          .header('content-type', XLSX)
-          .header(
-            'content-disposition',
-            `attachment; filename="demandes-intervention-${new Date().toISOString().slice(0, 10)}.xlsx"`,
-          )
-          .header('cache-control', 'no-store')
-          .send(file);
+        return sendExport(reply, { base: 'demandes-intervention', extension: 'xlsx', body: file });
       },
     );
 
@@ -556,14 +550,7 @@ export function interventionRoutes(
       async (request, reply) => {
         const principal = requirePrincipal(request);
         const stats = await queries.stats(principal, request.query);
-        const scope =
-          [
-            request.query.from && `du ${request.query.from}`,
-            request.query.to && `au ${request.query.to}`,
-          ]
-            .filter(Boolean)
-            .join(' ') || 'toutes périodes';
-        const pdf = await buildStatsPdf(stats, `vos magasins, ${scope}`);
+        const pdf = await buildStatsPdf(stats, perimeterLabel(request.query));
         await services.audit.record({
           action: 'export',
           outcome: 'SUCCESS',
@@ -572,14 +559,11 @@ export function interventionRoutes(
           metadata: { query: request.query },
           request,
         });
-        return reply
-          .header('content-type', 'application/pdf')
-          .header(
-            'content-disposition',
-            'attachment; filename="analyses-demandes-intervention.pdf"',
-          )
-          .header('cache-control', 'no-store')
-          .send(pdf);
+        return sendExport(reply, {
+          base: 'analyses-demandes-intervention',
+          extension: 'pdf',
+          body: pdf,
+        });
       },
     );
 
