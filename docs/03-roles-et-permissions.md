@@ -54,10 +54,16 @@ Informatique → Informatique ; Finance → Flux financier ; Consultation → Te
 | `legal.view` | Consulter les dossiers juridiques de son périmètre (lecture) | mrdr, hq Juridique, direction, admin |
 | `legal.edit` | Traiter les dossiers (statuts, montants) ; voir les franchises | hq Juridique, direction, admin |
 | `legal.analytics` | Analyses juridiques (siège hors consultation) | hq Juridique, direction, admin |
+| `content.edit` | Modifier les contenus, documents et formations **de son espace** (E4) ; contenus communs : profils non limités à un espace (admin) | hq (dans son espace), admin |
+| `contacts.edit` | Gérer l'annuaire des contacts utiles (commun à tous les espaces) | admin |
+| `hr.requests.create` | Demander une formation ou un recrutement | store, mrdr |
+| `hr.requests.process` | Traiter les demandes de formation et de recrutement | hq RH, admin |
 | `admin` | Administration du portail | admin |
 
-À ajouter pour les autres modules, sur le même modèle (un droit par action, pas par écran) :
-`content.edit`, `users.manage`.
+Recherche globale, calendrier, tableau de bord, accueil et préférences : ouverts à tout utilisateur connecté ;
+**chaque module y applique sa propre règle de périmètre** (module `policy`), jamais une règle propre à l'écran.
+
+À ajouter pour les autres modules, sur le même modèle (un droit par action, pas par écran) : `users.manage`.
 
 Les droits par profil sont **modifiables par l'administrateur** (table `PermissionGrant`) et ont des valeurs par
 défaut fournies par migration. Le profil `admin` ne peut pas perdre le droit `admin`.

@@ -92,6 +92,20 @@ première connexion. Formats d'import : `docs/formats-import.md`.
   accès au module. Matrice des transitions : `packages/shared/src/legal.ts`.
 - Hypothèses appliquées : `docs/06-questions-ouvertes.md`, E3 et E10 à E14.
 
+## Contenus et pilotage
+
+- Écrans : `/contenus` (procédures et fiches, éditeur avec aperçu, versions et retour arrière), `/documentation`
+  (documents par lien signé, DUERP, PDF préremplis), `/formations`, `/contacts-utiles`, `/recherche`
+  (Ctrl+K ou « / »), `/calendrier`, `/tableau-de-bord`, `/profil/notifications`,
+  `/admin/parametres/notifications`.
+- Le Markdown est rendu **assaini** (HTML désactivé, liens limités aux schémas sûrs). Seuls des exemples fictifs sont
+  fournis : les textes réels viennent des services.
+- **Tous les exports** Excel et PDF passent par `apps/api/src/documents/export-kit.ts` (couleurs par espace, bandeau,
+  pied de page de confidentialité, nom de fichier daté) ; un test vérifie qu'aucun fichier n'est produit ailleurs
+  et que chaque export de liste contient exactement les dossiers de l'écran.
+- Accessibilité : audit axe dans `e2e/contents.spec.ts` (aucune violation grave ou critique).
+- Hypothèses appliquées : `docs/06-questions-ouvertes.md`, C5, E4, F8 et F9.
+
 ## Commandes
 
 | Commande                 | Rôle                                                                                            |

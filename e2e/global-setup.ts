@@ -1,15 +1,23 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { E2E_DATABASE_URL, E2E_MAIL_DIR, E2E_PASSWORD, E2E_STORE_CODES_FILE } from './support/env';
+import {
+  E2E_DATABASE_URL,
+  E2E_MAIL_DIR,
+  E2E_PASSWORD,
+  E2E_STORAGE_DIR,
+  E2E_STORE_CODES_FILE,
+} from './support/env';
 
 /** Base e2e recréée, données de démonstration fictives, boîte aux lettres de test vidée. */
 export default function globalSetup(): void {
   rmSync(E2E_MAIL_DIR, { recursive: true, force: true });
+  rmSync(E2E_STORAGE_DIR, { recursive: true, force: true });
   const env = {
     ...process.env,
     DATABASE_URL: E2E_DATABASE_URL,
     SEED_DEMO_PASSWORD: E2E_PASSWORD,
+    FILE_STORAGE_PATH: E2E_STORAGE_DIR,
     NODE_ENV: 'test',
   };
   execFileSync(
