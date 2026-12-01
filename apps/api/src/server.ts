@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createAdapters } from './adapters/index.js';
+import { createAdapters, createAzureCredential, postgresTokenProvider } from './adapters/index.js';
 import { buildApp } from './app.js';
 import { ConfigError, loadConfig, type AppConfig } from './config/env.js';
 import { createPrismaClient, prismaDatabaseHealth } from './db.js';
@@ -30,7 +30,13 @@ function resolveWebDistPath(config: AppConfig): string | undefined {
 
 const config = readConfigOrExit();
 const logger = createLogger(config);
-const prisma = createPrismaClient(config.DATABASE_URL);
+// Sur Azure, le mot de passe est un jeton de l'identité managée (aucun secret dans la configuration).
+const prisma = createPrismaClient(
+  config.DATABASE_URL,
+  config.DATABASE_AUTH === 'managed-identity'
+    ? postgresTokenProvider(createAzureCredential(config))
+    : undefined,
+);
 const app = await buildApp({
   config,
   logger,
