@@ -1,0 +1,59 @@
+name: Aperçu sur dev
+
+# Aperçu d'une évolution avant fusion (docs/exploitation/deploiement.md) : une PR qui porte
+# l'étiquette « apercu-dev » est construite et déployée sur l'environnement dev (données fictives),
+# puis redéployée à chaque nouveau commit. Dev montre toujours le dernier déploiement : la fusion
+# suivante sur main ou un autre aperçu le remplace. Si la PR ajoute une migration et n'est pas
+# retenue, la base dev est recréée automatiquement au déploiement suivant (src/ops/dev-database.ts).
+#
+# Seulement pour les branches du dépôt (jamais une PR venant d'un fork) ; la prod n'est jamais
+# touchée par ce workflow.
+
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  artefact:
+    name: Artefact de la PR
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'apercu-dev') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: ./infra/scripts/paquet.sh artifact
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apercu-${{ github.event.pull_request.head.sha }}
+          path: artifact.zip
+          retention-days: 7
+          if-no-files-found: error
+
+  dev:
+    name: Aperçu dev
+    needs: artefact
+    uses: ./.github/workflows/deployer-environnement.yml
+    with:
+      environment: dev
+      artifact: apercu-${{ github.event.pull_request.head.sha }}
+    permissions:
+      contents: read
+      id-token: write

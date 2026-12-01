@@ -15,6 +15,8 @@ rm -rf "${OUT}"
 # Dossier node_modules à plat, sans liens symboliques (déploiement ZIP d'App Service).
 pnpm --config.node-linker=hoisted --filter @portail/api deploy --prod --legacy "${OUT}/apps/api" >/dev/null
 # Fichiers produits par la construction (ignorés par Git, donc absents du paquet ci-dessus).
+# (pnpm deploy peut déjà en avoir copié une partie : remplacée, sans dossier dist/dist imbriqué.)
+rm -rf "${OUT}/apps/api/dist"
 cp -R apps/api/dist "${OUT}/apps/api/dist"
 mkdir -p "${OUT}/apps/web"
 cp -R apps/web/dist "${OUT}/apps/web/dist"
@@ -23,7 +25,7 @@ cp -R apps/web/dist "${OUT}/apps/web/dist"
 rm -rf "${OUT}/apps/api/src" "${OUT}/apps/api/storage" "${OUT}/apps/api/vitest.config.ts" \
   "${OUT}/apps/api/tsconfig.json" "${OUT}/apps/api/test-results"
 find "${OUT}" -name '.env*' -not -name '.env.example' -delete
-for forbidden in apps/api/storage apps/api/src; do
+for forbidden in apps/api/storage apps/api/src apps/api/dist/dist; do
   if [ -e "${OUT}/${forbidden}" ]; then echo "Artefact invalide : ${forbidden} présent." >&2; exit 1; fi
 done
 if find "${OUT}" -name '.env' -o -name '*.pem' -o -name '*.key' | grep -q .; then

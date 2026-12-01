@@ -52,6 +52,16 @@ describe('infrastructure en code', () => {
     expect(application).not.toMatch(/postgresql:\/\/[^@'\s]+:[^@'\s]+@/);
   });
 
+  it('mot de passe de démonstration : dev seulement, référence Key Vault', () => {
+    const application = read('modules/application.bicep');
+    expect(application).toMatch(
+      /appEnvironment == 'dev'\s*\?\s*\{ SEED_DEMO_PASSWORD: '@Microsoft\.KeyVault\(SecretUri=\$\{keyVaultUri\}secrets\/seed-demo-password\/\)' \}/,
+    );
+    expect(read('scripts/deployer.sh')).toMatch(
+      /if \[ "\$\{ENV\}" = "dev" \]; then\n\s+ensure_secret seed-demo-password/,
+    );
+  });
+
   it('production : réseau privé, antivirus réel exigé, sauvegardes et domaine', () => {
     const prod = params('prod.bicepparam');
     expect(prod.get('privateNetwork')).toBe('true');

@@ -4,6 +4,11 @@
  * modifié. Aucun mot de passe en dur : SEED_DEMO_PASSWORD (12 caractères minimum) ou, à défaut,
  * un mot de passe aléatoire affiché une seule fois. Les codes des comptes magasin créés sont
  * affichés une seule fois.
+ *
+ * Sur l'environnement dev d'Azure (NODE_ENV=production, APP_ENVIRONMENT=dev, lancé par
+ * scripts/demarrage.mjs) : rien de secret n'est écrit dans les journaux. SEED_DEMO_PASSWORD
+ * (Key Vault) est obligatoire, les comptes magasin sont créés sans code utilisable (à générer
+ * dans « Comptes ») et les fichiers vont dans le stockage Blob configuré.
  */
 import { createHash } from 'node:crypto';
 import {
@@ -19,14 +24,20 @@ import { hashSecret, passwordPolicyIssues } from '../src/auth/passwords.js';
 import { formatStoreAccessCode, generateStoreAccessCode } from '../src/auth/store-codes.js';
 import { createPrismaClient } from '../src/db.js';
 import { DiskFileStorage } from '../src/adapters/storage/disk-file-storage.js';
-import { generateStorageKey } from '../src/adapters/index.js';
+import { BlobFileStorage } from '../src/adapters/storage/blob-file-storage.js';
+import { createAzureCredential, generateStorageKey } from '../src/adapters/index.js';
+import { loadConfig } from '../src/config/env.js';
 import { render } from '../src/documents/pdf.js';
 import { buildDiscrepancySummaryPdf } from '../src/finance/pdf.js';
 import { nextNumber } from '../src/finance/numbers.js';
 import { DEFAULT_SPACES } from '../src/policy/defaults.js';
 
-if (process.env.NODE_ENV === 'production') {
-  process.stderr.write('seed:demo est interdit avec NODE_ENV=production.\n');
+/** Environnement dev hébergé sur Azure : seul cas autorisé avec NODE_ENV=production. */
+const hostedDev = process.env.NODE_ENV === 'production' && process.env.APP_ENVIRONMENT === 'dev';
+if (process.env.NODE_ENV === 'production' && !hostedDev) {
+  process.stderr.write(
+    'seed:demo est interdit avec NODE_ENV=production, sauf sur l’environnement dev.\n',
+  );
   process.exit(1);
 }
 const databaseUrl = process.env.DATABASE_URL;
@@ -43,6 +54,10 @@ if (providedPassword && passwordPolicyIssues(providedPassword).length > 0) {
   process.stderr.write(
     `SEED_DEMO_PASSWORD refusé : ${passwordPolicyIssues(providedPassword).join(' ')}\n`,
   );
+  process.exit(1);
+}
+if (hostedDev && !providedPassword) {
+  process.stderr.write('SEED_DEMO_PASSWORD (Key Vault) est obligatoire sur l’environnement dev.\n');
   process.exit(1);
 }
 const demoPassword = providedPassword ?? `demo-${randomCode(20).toLowerCase()}`;
@@ -373,6 +388,7 @@ for (const store of [stores[0], stores[1], stores[7]]) {
     out(`  = compte magasin ${store.gescode} (existe déjà, code inchangé)`);
     continue;
   }
+  // Hébergé : code aléatoire jeté, jamais affiché ; l'administrateur le génère dans « Comptes ».
   const code = generateStoreAccessCode();
   await prisma.user.create({
     data: {
@@ -380,13 +396,15 @@ for (const store of [stores[0], stores[1], stores[7]]) {
       login: store.gescode,
       role: 'STORE',
       passwordHash: await hashSecret(code),
-      secretRotatedAt: new Date(),
+      secretRotatedAt: hostedDev ? null : new Date(),
       entityAccesses: { create: [{ legalEntityId: store.legalEntityId }] },
       storeAccesses: { create: [{ storeId: store.id }] },
     },
   });
   out(
-    `  + compte magasin ${store.gescode} : code ${formatStoreAccessCode(code)} (affiché une seule fois)`,
+    hostedDev
+      ? `  + compte magasin ${store.gescode} : code à générer dans « Comptes »`
+      : `  + compte magasin ${store.gescode} : code ${formatStoreAccessCode(code)} (affiché une seule fois)`,
   );
 }
 
@@ -574,7 +592,16 @@ const financeUser = await prisma.user.findUniqueOrThrow({
 });
 const mrUser = await prisma.user.findUniqueOrThrow({ where: { login: 'mr.nord@example.test' } });
 const adminUser = await prisma.user.findUniqueOrThrow({ where: { login: 'admin@example.test' } });
-const storage = new DiskFileStorage(process.env.FILE_STORAGE_PATH ?? './storage');
+const storage = (() => {
+  if (process.env.FILE_STORAGE !== 'blob')
+    return new DiskFileStorage(process.env.FILE_STORAGE_PATH ?? './storage');
+  const config = loadConfig(process.env);
+  return BlobFileStorage.fromAccount(
+    config.BLOB_ACCOUNT_URL ?? '',
+    config.BLOB_CONTAINER ?? '',
+    createAzureCredential(config),
+  );
+})();
 const REASONS = ['CASH_JUSTIFIED', 'CASH_TO_JUSTIFY', 'SMART_SAFE_JUSTIFIED'] as const;
 const thisYear = new Date().getFullYear();
 

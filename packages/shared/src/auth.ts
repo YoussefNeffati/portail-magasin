@@ -67,6 +67,8 @@ export const sessionResponseSchema = z.discriminatedUnion('authenticated', [
   z.object({
     authenticated: z.literal(true),
     environment: appEnvironmentSchema.optional(),
+    /** Version livrée (commit abrégé), affichée en pied de page aux utilisateurs connectés. */
+    version: z.string().max(40).optional(),
     stage: sessionStageSchema,
     csrfToken: z.string(),
     expiresAt: z.iso.datetime(),
