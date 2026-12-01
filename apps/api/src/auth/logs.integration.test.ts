@@ -55,7 +55,7 @@ describeDb('journaux applicatifs', () => {
     await client.get('/search?q=NomFictifRecherche');
     const store = await createStore(prisma, entity.id);
     const account = await createStoreAccount(prisma, store);
-    await new TestClient(app).login(account.gescode, account.accessCode);
+    await new TestClient(app).login(account.gescode, account.password);
     await app.close();
 
     expect(output.length).toBeGreaterThan(0);
@@ -66,7 +66,7 @@ describeDb('journaux applicatifs', () => {
       'mauvais mot de passe fictif',
       manualKey,
       resetToken,
-      account.accessCode,
+      account.password,
       'NomFictifRecherche',
       ...backupCodes,
     ]) {

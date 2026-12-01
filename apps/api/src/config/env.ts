@@ -20,7 +20,7 @@ const encryptionKey = z.preprocess(
     ),
 );
 
-const ROLE_LIST = /^[A-Z_]+(,[A-Z_]+)*$/;
+const ROLE_LIST = /^([A-Z_]+(,[A-Z_]+)*)?$/;
 
 const envSchema = z
   .object({
@@ -53,13 +53,18 @@ const envSchema = z
     /** Sessions des comptes magasin partagés : courtes (12 h maximum, docs/05). */
     STORE_SESSION_IDLE_MINUTES: intSetting(30, 5, 12 * 60),
     STORE_SESSION_MAX_HOURS: intSetting(12, 1, 12),
-    /** Rôles soumis à la double authentification (en plus des profils multi-entités). */
+    /**
+     * Rôles soumis à la double authentification. Décision de la DSI (décembre 2026) : aucun par
+     * défaut, elle reste proposée à chacun. Exemple pour la réimposer : ADMIN,DIRECTION.
+     */
     MFA_REQUIRED_ROLES: z.preprocess(
       emptyAsUndefined,
-      z
-        .string()
-        .regex(ROLE_LIST, 'liste de rôles séparés par des virgules')
-        .default('ADMIN,DIRECTION,HQ_HR,HQ_LEGAL,HQ_TECH,HQ_IT,HQ_FINANCE'),
+      z.string().regex(ROLE_LIST, 'liste de rôles séparés par des virgules').default(''),
+    ),
+    /** true : double authentification imposée aussi à tout compte qui voit plusieurs entités. */
+    MFA_REQUIRED_MULTI_ENTITY: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['true', 'false']).default('false'),
     ),
     /** Anti-force brute (docs/05) : échecs avant délai, délais croissants, alerte magasin. */
     AUTH_ACCOUNT_FAILURE_THRESHOLD: intSetting(5, 1, 100),

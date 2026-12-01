@@ -1,27 +1,14 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { E2E_PASSWORD, E2E_STORE_CODES_FILE } from './support/env';
-import { totp } from './support/totp';
+import { E2E_PASSWORD } from './support/env';
 
 // Comptes fictifs du seed : un magasin Monop' (entité B) et le siège juridique.
 const STORE = '900101';
 const LEGAL = 'juridique@example.test';
 
-function storeCode(gescode: string): string {
-  const codes = JSON.parse(readFileSync(E2E_STORE_CODES_FILE, 'utf8')) as Record<string, string>;
-  const code = codes[gescode];
-  if (!code) throw new Error(`Code du magasin ${gescode} absent de la sortie du seed.`);
-  return code;
-}
-
 async function login(page: Page, identifier: string, password: string) {
   await page.goto('/connexion');
   await page.getByLabel('Identifiant').fill(identifier);
-  await page
-    .getByLabel(/^\d+$/.test(identifier) ? 'Code d’accès du magasin' : 'Mot de passe', {
-      exact: true,
-    })
-    .fill(password);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeVisible();
 }
@@ -39,7 +26,7 @@ test('sinistre : déclaration magasin, suivi juridique, sous franchise ; magasin
 }) => {
   // 1. Le magasin déclare un dégât des eaux.
   const store = await browser.newPage();
-  await login(store, STORE, storeCode(STORE));
+  await login(store, STORE, E2E_PASSWORD);
   await store
     .getByRole('navigation', { name: 'Navigation principale' })
     .getByRole('link', { name: 'Juridique', exact: true })
@@ -57,12 +44,6 @@ test('sinistre : déclaration magasin, suivi juridique, sous franchise ; magasin
   // 2. Le siège juridique suit le dossier.
   const legal = await browser.newPage();
   await login(legal, LEGAL, E2E_PASSWORD);
-  await legal.getByRole('button', { name: 'Afficher le QR code' }).click();
-  await legal.getByText('Impossible de scanner ? Saisir la clé à la main').click();
-  const key = (await legal.locator('.manual-key').textContent()) ?? '';
-  await legal.getByLabel('Code à 6 chiffres').fill(totp(key));
-  await legal.getByRole('button', { name: 'Activer' }).click();
-  await legal.getByRole('link', { name: 'Continuer' }).click();
   await legal
     .getByRole('navigation', { name: 'Navigation principale' })
     .getByRole('link', { name: 'Juridique', exact: true })

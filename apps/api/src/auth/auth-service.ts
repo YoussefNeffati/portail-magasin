@@ -35,16 +35,26 @@ export interface MfaUser {
   login: string;
 }
 
-/** Double authentification exigée : rôle configuré, ou accès à plusieurs entités (docs/03 règle 10). */
+/**
+ * Double authentification imposée ? Décision de la DSI (décembre 2026) : non par défaut, elle reste
+ * proposée à chacun. Réglages pour la réimposer : MFA_REQUIRED_ROLES (rôles) et
+ * MFA_REQUIRED_MULTI_ENTITY (comptes qui voient plusieurs entités). Jamais sur un compte magasin.
+ */
 export function isMfaRequired(
   config: AppConfig,
   user: { kind: UserKind; role: Role },
   entityCount: number,
 ): boolean {
   if (user.kind === 'STORE_ACCOUNT') return false;
-  const roles = config.MFA_REQUIRED_ROLES.split(',');
-  return roles.includes(user.role) || entityCount > 1;
+  const roles = config.MFA_REQUIRED_ROLES.split(',').filter(Boolean);
+  return (
+    roles.includes(user.role) || (config.MFA_REQUIRED_MULTI_ENTITY === 'true' && entityCount > 1)
+  );
 }
+
+/** Message d'un compte magasin sans e-mail : ni lien d'activation, ni réinitialisation. */
+export const STORE_EMAIL_MISSING =
+  'Ce magasin n’a pas d’adresse e-mail : renseignez-la dans « Référentiels », puis « Magasins ».';
 
 function actorOfUser(user: MfaUser): { userId: string; login: string } {
   return { userId: user.id, login: user.login };
@@ -124,7 +134,7 @@ export class AuthService {
     const result = await adapters.auth.authenticate(
       kind === 'PERSON'
         ? { kind: 'password', email: login, password: secret }
-        : { kind: 'store-access-code', gescode: login, accessCode: secret },
+        : { kind: 'store-password', gescode: login, password: secret },
     );
 
     if (!result.ok) {
@@ -427,7 +437,28 @@ export class AuthService {
 
   // ─── Liens d'activation et de réinitialisation ──────────────────────────────────────────────
 
-  /** Crée un lien d'activation (les précédents sont invalidés) et l'envoie par mail. */
+  /**
+   * Adresse des mails d'un compte : l'e-mail de la personne, ou celui du magasin pour un compte
+   * magasin (référentiel des magasins). null : magasin sans e-mail.
+   */
+  async mailRecipient(user: {
+    id: string;
+    kind: UserKind;
+    login: string;
+  }): Promise<{ to: string; gescode?: string } | null> {
+    if (user.kind === 'PERSON') return { to: user.login };
+    const access = await this.deps.prisma.userStoreAccess.findFirst({
+      where: { userId: user.id },
+      select: { store: { select: { email: true, gescode: true } } },
+    });
+    const email = access?.store.email?.trim();
+    return email ? { to: email, gescode: access?.store.gescode ?? user.login } : null;
+  }
+
+  /**
+   * Crée un lien d'activation (les précédents sont invalidés) et l'envoie par mail : à la personne,
+   * ou à l'adresse du magasin pour un compte magasin.
+   */
   async sendActivation(
     userId: string,
     request: FastifyRequest | undefined,
@@ -436,13 +467,19 @@ export class AuthService {
     const { prisma, config, adapters, audit } = this.deps;
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { login: true, kind: true },
+      select: { id: true, login: true, kind: true },
     });
-    if (user.kind !== 'PERSON')
-      throw new AppError('VALIDATION_ERROR', 'Un compte magasin n’a pas de lien d’activation.');
+    const recipient = await this.mailRecipient(user);
+    if (!recipient) throw new AppError('VALIDATION_ERROR', STORE_EMAIL_MISSING);
     const token = await this.issueToken(userId, 'ACTIVATION', config.ACTIVATION_TOKEN_HOURS * 60);
     await adapters.mail.send(
-      activationMail(user.login, this.baseUrl, token, config.ACTIVATION_TOKEN_HOURS),
+      activationMail(
+        recipient.to,
+        this.baseUrl,
+        token,
+        config.ACTIVATION_TOKEN_HOURS,
+        recipient.gescode,
+      ),
     );
     await audit.record({
       action: 'auth.activation.sent',
@@ -478,36 +515,56 @@ export class AuthService {
     return token;
   }
 
-  /** Demande de réinitialisation : même réponse et même durée que le compte existe ou non. */
-  async requestPasswordReset(email: string, ip: string, request: FastifyRequest): Promise<void> {
+  /**
+   * Mot de passe oublié, pour tous les comptes : adresse e-mail (personne) ou Gescode (magasin, le
+   * lien part à l'adresse du magasin). Même réponse et même durée que le compte existe ou non ;
+   * limité par adresse IP et par compte (pas d'envoi en rafale vers une même boîte).
+   */
+  async requestPasswordReset(
+    identifier: string,
+    ip: string,
+    request: FastifyRequest,
+  ): Promise<void> {
     const startedAt = Date.now();
     const { prisma, config, adapters, audit, throttle } = this.deps;
+    const { kind, login } = parseIdentifier(identifier);
     const ipKey = `reset:${sha256(ip)}`;
-    if ((await throttle.status([ipKey])).blocked) {
+    const accountKey = `reset-account:${sha256(login)}`;
+    if ((await throttle.status([ipKey, accountKey])).blocked) {
       await this.padResponse(startedAt);
       return;
     }
     await throttle.recordFailure(ipKey, config.AUTH_IP_FAILURE_THRESHOLD);
+    await throttle.recordFailure(accountKey, config.AUTH_ACCOUNT_FAILURE_THRESHOLD);
 
-    const login = email.trim().toLowerCase();
     const user = await prisma.user.findUnique({
       where: { login },
       select: { id: true, kind: true, isActive: true, passwordHash: true, login: true },
     });
-    if (user?.kind === 'PERSON' && user.isActive && user.passwordHash) {
-      const token = await this.issueToken(
-        user.id,
-        'PASSWORD_RESET',
-        config.PASSWORD_RESET_TOKEN_MINUTES,
-      );
-      await adapters.mail.send(
-        passwordResetMail(user.login, this.baseUrl, token, config.PASSWORD_RESET_TOKEN_MINUTES),
-      );
+    if (user?.kind === kind && user.isActive && user.passwordHash) {
+      const recipient = await this.mailRecipient(user);
+      if (recipient) {
+        const token = await this.issueToken(
+          user.id,
+          'PASSWORD_RESET',
+          config.PASSWORD_RESET_TOKEN_MINUTES,
+        );
+        await adapters.mail.send(
+          passwordResetMail(
+            recipient.to,
+            this.baseUrl,
+            token,
+            config.PASSWORD_RESET_TOKEN_MINUTES,
+            recipient.gescode,
+          ),
+        );
+      }
       await audit.record({
         action: 'auth.password_reset.requested',
-        outcome: 'SUCCESS',
+        outcome: recipient ? 'SUCCESS' : 'FAILURE',
         actor: { userId: user.id, login: user.login },
         request,
+        ...(recipient ? {} : { metadata: { reason: 'store_email_missing' } }),
       });
     }
     await this.padResponse(startedAt);
@@ -535,7 +592,6 @@ export class AuthService {
       !record.usedAt &&
       record.expiresAt > new Date() &&
       record.user.isActive &&
-      record.user.kind === 'PERSON' &&
       (purpose === 'PASSWORD_RESET'
         ? record.user.passwordHash !== null
         : record.user.passwordHash === null);
@@ -595,11 +651,6 @@ export class AuthService {
     request: FastifyRequest,
   ): Promise<void> {
     const { prisma, audit, sessions } = this.deps;
-    if (user.kind !== 'PERSON')
-      throw new AppError(
-        'FORBIDDEN',
-        'Le code d’un compte magasin est renouvelé par l’administrateur.',
-      );
     const current = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
       select: { passwordHash: true },

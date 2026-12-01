@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import { E2E_PASSWORD } from './support/env';
-import { totp } from './support/totp';
 
 // Compte fictif du seed : siège technique (presta.edit, inv.view, inv.edit), deux entités.
 const TECH = 'technique@example.test';
@@ -14,12 +13,6 @@ test('import de l’inventaire : modèle, prévisualisation, confirmation, puis 
   await page.getByLabel('Identifiant').fill(TECH);
   await page.getByLabel('Mot de passe', { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole('button', { name: 'Se connecter' }).click();
-  await page.getByRole('button', { name: 'Afficher le QR code' }).click();
-  await page.getByText('Impossible de scanner ? Saisir la clé à la main').click();
-  const key = (await page.locator('.manual-key').textContent()) ?? '';
-  await page.getByLabel('Code à 6 chiffres').fill(totp(key));
-  await page.getByRole('button', { name: 'Activer' }).click();
-  await page.getByRole('link', { name: 'Continuer' }).click();
 
   await page.getByRole('link', { name: 'Référentiels' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Magasins' })).toBeVisible();

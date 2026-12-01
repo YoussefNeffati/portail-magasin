@@ -4,9 +4,12 @@ import { api, errorMessage } from '../../api/client';
 import { Alert } from '../../components/Alert';
 import { Field } from '../../components/Field';
 
-/** Demande de réinitialisation : même réponse que le compte existe ou non. */
+/**
+ * Mot de passe oublié, pour tous les comptes : adresse e-mail (personne) ou Gescode (magasin, le
+ * lien part à l'adresse du magasin). Même réponse que le compte existe ou non.
+ */
 export function ForgotPasswordPage() {
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -16,7 +19,7 @@ export function ForgotPasswordPage() {
     try {
       const result = await api<{ message: string }>('/auth/password-reset/request', {
         method: 'POST',
-        body: { email },
+        body: { identifier },
       });
       setMessage(result.message);
     } catch (caught) {
@@ -34,15 +37,17 @@ export function ForgotPasswordPage() {
           <form className="form" onSubmit={(event) => void handleSubmit(event)} noValidate>
             {error && <Alert tone="error">{error}</Alert>}
             <Field
-              label="Adresse e-mail professionnelle"
-              type="email"
-              autoComplete="email"
+              label="Adresse e-mail ou Gescode"
+              name="username"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               required
-              value={email}
+              value={identifier}
               onChange={(event) => {
-                setEmail(event.target.value);
+                setIdentifier(event.target.value);
               }}
-              hint="Les comptes magasin n’ont pas de mot de passe : le code est renouvelé par l’administrateur ou la DRH."
+              hint="Compte magasin : saisissez le Gescode, le lien est envoyé à l’adresse e-mail du magasin."
             />
             <button type="submit" className="button-primary">
               Recevoir un lien

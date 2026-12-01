@@ -27,7 +27,7 @@ Toute table métier a `id`, `createdAt`, `updatedAt`. Les suppressions sont **lo
 
 - **User** : `kind` (`PERSON` ou `STORE_ACCOUNT`), identifiant unique (e-mail pour une personne, Gescode pour un compte
   magasin), `passwordHash` (Argon2id), `role`, `isActive`, `mfaSecret` (chiffré, personnes uniquement),
-  `failedAttempts`, `lastLoginAt`, `secretRotatedAt` (renouvellement du code magasin). Pas de blocage définitif d'un
+  `failedAttempts`, `lastLoginAt`, `passwordChangedAt` (dernier mot de passe choisi ; `secretRotatedAt`, ancien code magasin, n'est plus utilisé et sera retiré). Pas de blocage définitif d'un
   compte magasin.
 - **UserStoreAccess** : rattachement d'un compte magasin à son magasin (le périmètre d'un MR/DR vient de
   l'organigramme).

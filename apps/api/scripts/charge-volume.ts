@@ -137,7 +137,7 @@ writeFileSync(
   output,
   JSON.stringify(
     {
-      stores: accounts.map((account) => ({ login: account.gescode, secret: account.accessCode })),
+      stores: accounts.map((account) => ({ login: account.gescode, secret: account.password })),
       hq: hq.map((person) => ({
         role: person.role,
         login: person.email,

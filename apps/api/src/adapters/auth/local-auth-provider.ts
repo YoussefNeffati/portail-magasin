@@ -1,11 +1,10 @@
 import { verifyAgainstDummy, verifySecret } from '../../auth/passwords.js';
-import { normalizeStoreAccessCode } from '../../auth/store-codes.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import type { AuthenticationResult, AuthProvider, Credentials } from './auth-provider.js';
 
 /**
- * Authentification locale (décision A5) : e-mail + mot de passe pour les personnes, Gescode + code
- * d'accès pour les comptes magasin. Vérification Argon2id côté serveur uniquement ; un compte
+ * Authentification locale (décision A5) : e-mail + mot de passe pour les personnes, Gescode + mot
+ * de passe pour les comptes magasin (décision de la DSI, décembre 2026). Vérification Argon2id côté serveur uniquement ; un compte
  * inconnu, inactif ou non activé coûte le même temps qu'un compte réel et répond pareil.
  */
 export class LocalAuthProvider implements AuthProvider {
@@ -17,11 +16,7 @@ export class LocalAuthProvider implements AuthProvider {
     const [login, secret, kind] =
       credentials.kind === 'password'
         ? [credentials.email.trim().toLowerCase(), credentials.password, 'PERSON' as const]
-        : [
-            credentials.gescode.trim(),
-            normalizeStoreAccessCode(credentials.accessCode),
-            'STORE_ACCOUNT' as const,
-          ];
+        : [credentials.gescode.trim(), credentials.password, 'STORE_ACCOUNT' as const];
 
     const user = await this.prisma.user.findUnique({
       where: { login },

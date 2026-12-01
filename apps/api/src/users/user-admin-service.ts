@@ -9,8 +9,7 @@ import type {
 import type { userListQuerySchema } from '@portail/shared';
 import type { z } from 'zod';
 import type { FastifyRequest } from 'fastify';
-import { formatStoreAccessCode, generateStoreAccessCode } from '../auth/store-codes.js';
-import { hashSecret } from '../auth/passwords.js';
+import { STORE_EMAIL_MISSING } from '../auth/auth-service.js';
 import { AppError } from '../errors.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import {
@@ -30,7 +29,7 @@ const DAY_MS = 86_400_000;
 
 const USER_INCLUDE = {
   entityAccesses: { select: { legalEntityId: true } },
-  storeAccesses: { select: { storeId: true } },
+  storeAccesses: { select: { storeId: true, store: { select: { email: true } } } },
   spaceAccesses: { select: { space: true } },
   permissionGrants: { select: { permission: true } },
 } as const;
@@ -54,7 +53,9 @@ export function toAdminUser(user: UserWithAccess, now = new Date()): AdminUser {
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
     deactivatedAt: user.deactivatedAt?.toISOString() ?? null,
-    secretRotatedAt: user.secretRotatedAt?.toISOString() ?? null,
+    passwordChangedAt: user.passwordChangedAt?.toISOString() ?? null,
+    storeEmailMissing:
+      user.kind === 'STORE_ACCOUNT' && !user.storeAccesses.some((access) => access.store.email),
     inactiveAlert:
       user.isActive && now.getTime() - reference.getTime() > INACTIVITY_ALERT_DAYS * DAY_MS,
     legalEntityIds: user.entityAccesses.map((access) => access.legalEntityId),
@@ -67,7 +68,7 @@ export function toAdminUser(user: UserWithAccess, now = new Date()): AdminUser {
 
 /**
  * Gestion des comptes (docs/03 « Délégation ») : l'administrateur (users.manage) fait tout ; le
- * compte DRH (users.manage.limited) crée, désactive, renouvelle un code magasin et débloque, sans
+ * compte DRH (users.manage.limited) crée, désactive, réinitialise le mot de passe d'un magasin et débloque, sans
  * toucher aux comptes administrateur ou direction ni modifier des droits. Personne n'agit hors de
  * ses entités.
  */
@@ -283,18 +284,19 @@ export class UserAdminService {
     if (!store || !principal.legalEntityIds.includes(store.legalEntityId))
       throw new AppError('NOT_FOUND', 'Magasin introuvable.');
     if (await prisma.user.findUnique({ where: { login: store.gescode }, select: { id: true } })) {
-      throw new AppError('CONFLICT', 'Ce magasin a déjà un compte. Renouvelez son code si besoin.');
+      throw new AppError(
+        'CONFLICT',
+        'Ce magasin a déjà un compte. Réinitialisez son mot de passe si besoin.',
+      );
     }
-    const accessCode = generateStoreAccessCode();
-    const passwordHash = await hashSecret(accessCode);
+    // Le magasin choisit son mot de passe par le lien envoyé à son adresse (décision de la DSI).
+    if (!store.email?.trim()) throw new AppError('VALIDATION_ERROR', STORE_EMAIL_MISSING);
     const user = await prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
         data: {
           kind: 'STORE_ACCOUNT',
           login: store.gescode,
           role: 'STORE',
-          passwordHash,
-          secretRotatedAt: new Date(),
           createdById: principal.userId,
           entityAccesses: { create: [{ legalEntityId: store.legalEntityId }] },
           storeAccesses: { create: [{ storeId: store.id }] },
@@ -315,7 +317,8 @@ export class UserAdminService {
       );
       return created;
     });
-    return { user: toAdminUser(user), accessCode: formatStoreAccessCode(accessCode) };
+    await this.services.auth.sendActivation(user.id, request, actorOf(principal));
+    return { user: toAdminUser(user) };
   }
 
   async update(
@@ -452,26 +455,28 @@ export class UserAdminService {
     return toAdminUser(updated);
   }
 
-  /** Nouveau code magasin : l'ancien cesse de fonctionner et les sessions sont fermées (docs/05). */
-  async renewStoreCode(principal: Principal, userId: string, request: FastifyRequest) {
-    const { prisma, audit, sessions, throttle } = this.services;
+  /**
+   * Réinitialisation du mot de passe d'un compte magasin (départ, mutation, doute ; docs/05) :
+   * l'ancien mot de passe cesse de fonctionner, les sessions sont fermées et un lien pour en
+   * choisir un nouveau part à l'adresse du magasin.
+   */
+  async resetStorePassword(principal: Principal, userId: string, request: FastifyRequest) {
+    const { prisma, audit, sessions, throttle, auth } = this.services;
     const target = await this.targetForAction(principal, userId);
     if (target.kind !== 'STORE_ACCOUNT')
       throw new AppError('VALIDATION_ERROR', 'Ce compte n’est pas un compte magasin.');
-    const accessCode = generateStoreAccessCode();
+    if (!target.isActive) throw new AppError('VALIDATION_ERROR', 'Ce compte est désactivé.');
+    // Vérifiée avant d'effacer quoi que ce soit : un magasin sans e-mail garde son accès.
+    if (!(await auth.mailRecipient(target)))
+      throw new AppError('VALIDATION_ERROR', STORE_EMAIL_MISSING);
     await prisma.user.update({
       where: { id: userId },
-      data: {
-        passwordHash: await hashSecret(accessCode),
-        secretRotatedAt: new Date(),
-        failedAttempts: 0,
-        failureAlertSentAt: null,
-      },
+      data: { passwordHash: null, failedAttempts: 0, failureAlertSentAt: null },
     });
     const closed = await sessions.revokeAllForUser(userId);
     await throttle.reset(throttle.accountKey(target.login));
     await audit.record({
-      action: 'user.store_code.renew',
+      action: 'user.store_password.reset',
       outcome: 'SUCCESS',
       actor: actorOf(principal),
       resourceType: 'user',
@@ -479,7 +484,7 @@ export class UserAdminService {
       metadata: { closedSessions: closed },
       request,
     });
-    return { accessCode: formatStoreAccessCode(accessCode) };
+    await auth.sendActivation(userId, request, actorOf(principal));
   }
 
   /** Déblocage : remet à zéro les compteurs d'échecs (jamais de blocage définitif, docs/05). */
@@ -536,11 +541,8 @@ export class UserAdminService {
 
   async resendActivation(principal: Principal, userId: string, request: FastifyRequest) {
     const target = await this.targetForAction(principal, userId);
-    if (target.kind !== 'PERSON' || target.passwordHash !== null || !target.isActive) {
-      throw new AppError(
-        'VALIDATION_ERROR',
-        'Ce compte est déjà activé ou n’est pas un compte personnel.',
-      );
+    if (target.passwordHash !== null || !target.isActive) {
+      throw new AppError('VALIDATION_ERROR', 'Ce compte est déjà activé ou désactivé.');
     }
     await this.services.auth.sendActivation(userId, request, actorOf(principal));
   }

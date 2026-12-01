@@ -1,6 +1,4 @@
 import { PERSON_ROLES, ROLE_LABELS, SPACE_LABELS, type Role, type Space } from '@portail/shared';
-import { hashSecret } from '../auth/passwords.js';
-import { generateStoreAccessCode } from '../auth/store-codes.js';
 import { DEFAULT_SPACES, SINGLE_ENTITY_ROLES, SPACE_LIMITED_ROLES } from '../policy/defaults.js';
 import {
   duplicateCheck,
@@ -49,9 +47,9 @@ export type UserRowData =
  * Import des comptes utilisateurs (comptes personnels et comptes magasin), réservé à
  * l'administration complète des comptes. Mêmes règles que l'écran « Comptes » (docs/03, règles
  * 9 à 11) ; un compte déjà existant est laissé tel quel. Après validation :
- * - chaque personne reçoit un **lien d'activation** (jamais de mot de passe dans le fichier) ;
- * - chaque compte magasin est créé **sans code utilisable** : le code se génère ensuite, magasin
- *   par magasin, au moment de la remise (écran « Comptes », affiché une seule fois).
+ * chaque compte reçoit un **lien d'activation** pour choisir son mot de passe (jamais de mot de
+ * passe dans le fichier) : à l'adresse de la personne, ou à celle du magasin (référentiel des
+ * magasins, obligatoire pour un compte magasin).
  */
 export const userImportSpec: ImportSpec<UserRowData> = {
   kind: 'users',
@@ -98,7 +96,7 @@ export const userImportSpec: ImportSpec<UserRowData> = {
     {
       header: USER_COLUMNS.gescode,
       example: '',
-      rule: 'Magasin : Gescode du magasin (déjà dans le référentiel). Le code d’accès est généré plus tard, dans « Comptes ».',
+      rule: 'Magasin : Gescode du magasin (déjà dans le référentiel, avec son adresse e-mail). Le lien pour choisir le mot de passe part à cette adresse.',
       width: 12,
     },
   ],
@@ -138,7 +136,7 @@ export const userImportSpec: ImportSpec<UserRowData> = {
           label = `Magasin ${gescode}`;
           const store = await db.store.findUnique({
             where: { gescode },
-            select: { id: true, legalEntityId: true, isActive: true },
+            select: { id: true, legalEntityId: true, isActive: true, email: true },
           });
           if (!store || !principal.legalEntityIds.includes(store.legalEntityId))
             reader.errors.push({
@@ -148,6 +146,12 @@ export const userImportSpec: ImportSpec<UserRowData> = {
           else if (!store.isActive)
             reader.errors.push({ column: USER_COLUMNS.gescode, message: 'Magasin fermé.' });
           else if (existing.has(gescode)) action = null;
+          else if (!store.email?.trim())
+            reader.errors.push({
+              column: USER_COLUMNS.gescode,
+              message:
+                'Magasin sans adresse e-mail : renseignez-la dans « Référentiels », puis « Magasins », avant l’import.',
+            });
           else
             data = {
               kind: 'STORE_ACCOUNT',
@@ -321,15 +325,12 @@ export const userImportSpec: ImportSpec<UserRowData> = {
           after: { kind: 'PERSON', login: data.login, role: data.role, spaces: data.spaces },
         });
       } else {
-        // Code aléatoire jamais montré ni conservé : le compte reste inutilisable tant que
-        // l'administrateur n'a pas généré le code à remettre au magasin.
+        // Sans mot de passe : le magasin le choisit avec le lien reçu à son adresse.
         const user = await db.user.create({
           data: {
             kind: 'STORE_ACCOUNT',
             login: data.gescode,
             role: 'STORE',
-            passwordHash: await hashSecret(generateStoreAccessCode()),
-            secretRotatedAt: null,
             createdById: principal.userId,
             entityAccesses: { create: [{ legalEntityId: data.legalEntityId }] },
             storeAccesses: { create: [{ storeId: data.storeId }] },
@@ -338,20 +339,18 @@ export const userImportSpec: ImportSpec<UserRowData> = {
         created.push({
           type: 'user',
           id: user.id,
-          after: { kind: 'STORE_ACCOUNT', login: data.gescode, codeGenerated: false },
+          after: { kind: 'STORE_ACCOUNT', login: data.gescode },
         });
       }
     }
     return { created, updated: [] };
   },
 
-  /** Après validation : liens d'activation des personnes (un échec n'annule pas l'import). */
+  /** Après validation : liens d'activation de tous les comptes (un échec n'annule pas l'import). */
   async afterCommit(created, { services, principal, request }) {
     const notices: string[] = [];
     let failed = 0;
     for (const item of created) {
-      const after = item.after as { kind: string; login: string };
-      if (after.kind !== 'PERSON') continue;
       try {
         await services.auth.sendActivation(item.id, request, {
           userId: principal.userId,
@@ -361,16 +360,9 @@ export const userImportSpec: ImportSpec<UserRowData> = {
         failed += 1;
       }
     }
-    const stores = created.filter(
-      (item) => (item.after as { kind: string }).kind === 'STORE_ACCOUNT',
-    ).length;
     if (failed > 0)
       notices.push(
         `${String(failed)} lien(s) d’activation non envoyé(s) : utilisez « Renvoyer le lien d’activation » dans « Comptes ».`,
-      );
-    if (stores > 0)
-      notices.push(
-        `${String(stores)} compte(s) magasin créé(s) sans code : générez chaque code dans « Comptes » au moment de le remettre au magasin.`,
       );
     return notices;
   },

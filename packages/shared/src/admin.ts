@@ -64,7 +64,10 @@ export const adminUserSchema = z.object({
   lastLoginAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
   deactivatedAt: z.iso.datetime().nullable(),
-  secretRotatedAt: z.iso.datetime().nullable(),
+  /** Dernier mot de passe choisi (activation, réinitialisation ou changement). */
+  passwordChangedAt: z.iso.datetime().nullable(),
+  /** Compte magasin dont le magasin n'a pas d'e-mail : ni activation ni réinitialisation possibles. */
+  storeEmailMissing: z.boolean(),
   /** Aucune connexion depuis 90 jours (ou jamais depuis la création il y a plus de 90 jours). */
   inactiveAlert: z.boolean(),
   legalEntityIds: z.array(z.uuid()),
@@ -93,13 +96,8 @@ export const userListResponseSchema = z.object({
   pageSize: z.number().int(),
 });
 
-export const createUserResponseSchema = z.object({
-  user: adminUserSchema,
-  /** Code d'accès d'un compte magasin : affiché une seule fois, jamais stocké en clair. */
-  accessCode: z.string().optional(),
-});
-
-export const storeCodeResponseSchema = z.object({ accessCode: z.string() });
+/** Tout nouveau compte (personne ou magasin) reçoit un lien d'activation : aucun secret renvoyé. */
+export const createUserResponseSchema = z.object({ user: adminUserSchema });
 
 export const permissionMatrixSchema = z.object({
   grants: z.array(z.object({ role: roleSchema, permission: permissionSchema })),

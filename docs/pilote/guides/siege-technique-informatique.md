@@ -1,7 +1,8 @@
 # Guide : siège Technique et Informatique
 
-**Connexion** : adresse professionnelle, mot de passe et **double authentification obligatoire** (application
-d'authentification). Conservez vos codes de secours. Vous voyez les demandes **de votre espace**.
+**Connexion** : adresse professionnelle et mot de passe. La double authentification (application
+d'authentification) est proposée dans « Mon compte » et recommandée ; si vous l'activez, conservez vos codes de
+secours. Vous voyez les demandes **de votre espace**.
 
 | Je veux…                                                                      | Où                                                                             |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |

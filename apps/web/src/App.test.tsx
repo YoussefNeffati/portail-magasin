@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -84,11 +84,40 @@ describe('connexion', () => {
     expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
   });
 
-  it('adapte le libellé du secret pour un Gescode', async () => {
-    mockApi({ 'GET /auth/session': ANONYMOUS });
+  it('compte magasin : Gescode et mot de passe, comme tout le monde', async () => {
+    const { calls } = mockApi({
+      'GET /auth/session': ANONYMOUS,
+      'POST /auth/login': { body: { stage: 'ACTIVE' } },
+    });
     renderAt('/connexion');
     await userEvent.type(await screen.findByLabelText('Identifiant'), '900001');
-    expect(screen.getByLabelText('Code d’accès du magasin')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Mot de passe'), 'phrase du magasin fictif');
+    await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
+    await waitFor(() => {
+      expect(calls.find((call) => call.path === '/auth/login')?.body).toEqual({
+        identifier: '900001',
+        secret: 'phrase du magasin fictif',
+      });
+    });
+  });
+
+  it('mot de passe oublié : e-mail ou Gescode, pour tous les comptes', async () => {
+    const { calls } = mockApi({
+      'GET /auth/session': ANONYMOUS,
+      'POST /auth/password-reset/request': {
+        status: 202,
+        body: {
+          message: 'Si un compte correspond à cet identifiant, un lien vient d’être envoyé.',
+        },
+      },
+    });
+    renderAt('/mot-de-passe-oublie');
+    await userEvent.type(await screen.findByLabelText('Adresse e-mail ou Gescode'), '900001');
+    await userEvent.click(screen.getByRole('button', { name: 'Recevoir un lien' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Si un compte correspond');
+    expect(calls.find((call) => call.path === '/auth/password-reset/request')?.body).toEqual({
+      identifier: '900001',
+    });
   });
 
   it('affiche le message d’erreur du serveur', async () => {

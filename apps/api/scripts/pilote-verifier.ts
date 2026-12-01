@@ -1,7 +1,7 @@
 /**
  * Vérification **en lecture seule** avant le pilote (phase 8, tâche 9) : pour chaque magasin
  * pilote, tout ce qui doit être prêt avant le premier jour. Ne crée ni ne modifie rien : les
- * comptes se créent dans l'écran « Comptes » (code affiché une fois, action journalisée).
+ * comptes se créent dans l'écran « Comptes » (lien d'activation par mail, action journalisée).
  * Usage : DATABASE_URL=… tsx scripts/pilote-verifier.ts 900001 900002 900101
  */
 import { createPrismaClient } from '../src/db.js';
@@ -16,7 +16,6 @@ if (!url || gescodes.length === 0) {
 }
 
 const prisma = createPrismaClient(url);
-const ROTATION_MAX_DAYS = 30;
 const lines: string[] = [];
 let problems = 0;
 const ok = (label: string, condition: boolean, detail = '') => {
@@ -49,20 +48,18 @@ for (const gescode of gescodes) {
     continue;
   }
   ok('magasin actif', store.isActive);
+  ok('adresse e-mail du magasin renseignée (activation, mot de passe oublié)', !!store.email);
   ok('MR rattaché et actif', store.regionalManager?.isActive === true);
   ok('RRH rattaché et actif', store.hrOfficer?.isActive === true);
   const account = await prisma.user.findFirst({
     where: { kind: 'STORE_ACCOUNT', storeAccesses: { some: { storeId: store.id } } },
-    select: { isActive: true, secretRotatedAt: true, lastLoginAt: true },
+    select: { isActive: true, passwordHash: true, lastLoginAt: true },
   });
   ok('compte magasin créé et actif', account?.isActive === true);
-  const age = account?.secretRotatedAt
-    ? Math.floor((Date.now() - account.secretRotatedAt.getTime()) / 86_400_000)
-    : null;
   ok(
-    `code d'accès généré depuis moins de ${String(ROTATION_MAX_DAYS)} jours`,
-    age !== null && age <= ROTATION_MAX_DAYS,
-    age === null ? 'jamais généré' : `${String(age)} j`,
+    'mot de passe choisi par le magasin (lien d’activation utilisé)',
+    !!account?.passwordHash,
+    account && !account.passwordHash ? 'en attente d’activation' : '',
   );
   for (const service of ['technical', 'it', 'legal', 'hr', 'finance'])
     ok(
@@ -78,16 +75,17 @@ const hq = await prisma.user.findMany({
     isActive: true,
     role: { in: ['ADMIN', 'DIRECTION', 'HQ_TECH', 'HQ_IT', 'HQ_HR', 'HQ_LEGAL', 'HQ_FINANCE'] },
   },
-  select: { role: true, mfaEnabledAt: true },
+  select: { role: true, passwordHash: true },
 });
 lines.push('Comptes du siège');
 for (const role of ['ADMIN', 'HQ_TECH', 'HQ_IT', 'HQ_HR', 'HQ_LEGAL', 'HQ_FINANCE'] as const) {
   const accounts = hq.filter((user) => user.role === role);
   ok(`au moins un compte ${role}`, accounts.length > 0);
+  // Double authentification facultative (décision de la DSI) : seule l'activation est vérifiée.
   ok(
-    `double authentification activée pour tous les ${role}`,
-    accounts.length > 0 && accounts.every((user) => user.mfaEnabledAt !== null),
-    `${String(accounts.filter((user) => user.mfaEnabledAt).length)}/${String(accounts.length)}`,
+    `comptes ${role} activés`,
+    accounts.length > 0 && accounts.every((user) => user.passwordHash !== null),
+    `${String(accounts.filter((user) => user.passwordHash).length)}/${String(accounts.length)}`,
   );
 }
 

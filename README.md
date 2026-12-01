@@ -41,19 +41,17 @@ organigramme (3 MR, 1 DR, 2 chargés RH), 8 prestataires, un inventaire, une cin
 d'intervention sur tous les stades et des comptes (`admin@example.test`, `drh@example.test`,
 `technique@example.test`, `informatique@example.test`, `finance@example.test`, `juridique@example.test`, `mr.nord@example.test`,
 `dr.est@example.test`), ainsi que des écarts de caisse, fonds de coffre et audits fictifs. Le script affiche une
-seule fois les codes des comptes magasin et, si `SEED_DEMO_PASSWORD` est vide, le mot de passe des comptes
-personnels. Les profils du siège, de la direction et l'administrateur activent la double authentification à la
-première connexion. Formats d'import : `docs/formats-import.md`.
+seule fois, si `SEED_DEMO_PASSWORD` est vide, le mot de passe commun des comptes personnels et des comptes magasin
+(identifiant : Gescode). La double authentification est facultative (« Mon compte »). Formats d'import : `docs/formats-import.md`.
 
 ## Tests
 
 - `pnpm test` : tests unitaires, plus les tests d'intégration sur PostgreSQL si `TEST_DATABASE_URL` est défini
   (lu dans `.env` ; obligatoire en CI). Cette base est **supprimée et recréée** à chaque exécution : son nom doit
   se terminer par `_test`, sinon les tests refusent de s'exécuter.
-- `pnpm test:e2e` : build, puis parcours Playwright (connexion avec double authentification, déconnexion,
+- `pnpm test:e2e` : build, puis parcours Playwright (connexion, double authentification facultative, déconnexion,
   réinitialisation, import, demande d'intervention de la création à la clôture) sur une base dédiée
-  `E2E_DATABASE_URL` (par défaut `portail_e2e_test`), recréée elle aussi. Les codes des comptes magasin du seed
-  sont gardés le temps des tests dans `test-results/` (ignoré par Git).
+  `E2E_DATABASE_URL` (par défaut `portail_e2e_test`), recréée elle aussi.
 
 ## Demandes d'intervention
 

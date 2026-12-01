@@ -158,7 +158,7 @@ describeDb('matrice d’autorisation rôle × route × périmètre (intégration
       const client = new TestClient(app);
       if (role === 'STORE') {
         const account = await createStoreAccount(prisma, storeA1);
-        await client.loginFully(account.gescode, account.accessCode);
+        await client.loginFully(account.gescode, account.password);
       } else {
         const person = await createPerson(prisma, {
           role,

@@ -1,28 +1,15 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { E2E_PASSWORD, E2E_STORE_CODES_FILE } from './support/env';
-import { totp } from './support/totp';
+import { E2E_PASSWORD } from './support/env';
 
 // Comptes fictifs du seed : un magasin Monop' (entité B) et le siège finance.
 const STORE = '900101';
 const FINANCE = 'finance@example.test';
 const PDF = Buffer.from('%PDF-1.4\n% justificatif fictif\n');
 
-function storeCode(gescode: string): string {
-  const codes = JSON.parse(readFileSync(E2E_STORE_CODES_FILE, 'utf8')) as Record<string, string>;
-  const code = codes[gescode];
-  if (!code) throw new Error(`Code du magasin ${gescode} absent de la sortie du seed.`);
-  return code;
-}
-
 async function login(page: Page, identifier: string, password: string) {
   await page.goto('/connexion');
   await page.getByLabel('Identifiant').fill(identifier);
-  await page
-    .getByLabel(/^\d+$/.test(identifier) ? 'Code d’accès du magasin' : 'Mot de passe', {
-      exact: true,
-    })
-    .fill(password);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeVisible();
 }
@@ -34,7 +21,7 @@ test('flux financier : écart déclaré en magasin, suivi, audit validé avec pl
 }) => {
   // 1. Le magasin déclare un manque avec une pièce jointe.
   const store = await browser.newPage();
-  await login(store, STORE, storeCode(STORE));
+  await login(store, STORE, E2E_PASSWORD);
   await store
     .getByRole('navigation', { name: 'Navigation principale' })
     .getByRole('link', { name: 'Flux financier', exact: true })
@@ -61,12 +48,6 @@ test('flux financier : écart déclaré en magasin, suivi, audit validé avec pl
   // 2. Le siège finance retrouve l'écart, avec ses documents.
   const finance = await browser.newPage();
   await login(finance, FINANCE, E2E_PASSWORD);
-  await finance.getByRole('button', { name: 'Afficher le QR code' }).click();
-  await finance.getByText('Impossible de scanner ? Saisir la clé à la main').click();
-  const key = (await finance.locator('.manual-key').textContent()) ?? '';
-  await finance.getByLabel('Code à 6 chiffres').fill(totp(key));
-  await finance.getByRole('button', { name: 'Activer' }).click();
-  await finance.getByRole('link', { name: 'Continuer' }).click();
   await finance
     .getByRole('navigation', { name: 'Navigation principale' })
     .getByRole('link', { name: 'Flux financier', exact: true })
@@ -152,7 +133,7 @@ test('flux financier : écart déclaré en magasin, suivi, audit validé avec pl
 
 test('déclaration d’un écart utilisable sur un téléphone de 360 px', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true });
-  await login(page, '900001', storeCode('900001'));
+  await login(page, '900001', E2E_PASSWORD);
   await page.goto('/finance/ecarts/nouveau');
   await expect(page.getByRole('heading', { name: 'Déclarer un écart de caisse' })).toBeVisible();
   const overflow: unknown = await page.evaluate(

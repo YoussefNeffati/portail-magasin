@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { randomCode, SecretBox, UNAMBIGUOUS_ALPHABET, safeEqual } from './crypto.js';
-import {
-  formatStoreAccessCode,
-  generateStoreAccessCode,
-  normalizeStoreAccessCode,
-  STORE_CODE_LENGTH,
-} from './store-codes.js';
 
 const KEY = Buffer.alloc(32, 3).toString('base64');
 
@@ -44,18 +38,11 @@ describe('SecretBox', () => {
   });
 });
 
-describe('codes magasin', () => {
-  it('génère 16 caractères sans caractère ambigu', () => {
-    const code = generateStoreAccessCode();
-    expect(code).toHaveLength(STORE_CODE_LENGTH);
+describe('codes aléatoires (codes de secours)', () => {
+  it('n’utilise aucun caractère ambigu', () => {
+    const code = randomCode(16);
     expect(code).toMatch(new RegExp(`^[${UNAMBIGUOUS_ALPHABET}]+$`));
     expect(code).not.toMatch(/[01OIL]/);
-  });
-
-  it('formate par groupes de 4 et tolère tirets, espaces et minuscules à la saisie', () => {
-    const code = 'ABCDEFGHJKMNPQRS';
-    expect(formatStoreAccessCode(code)).toBe('ABCD-EFGH-JKMN-PQRS');
-    expect(normalizeStoreAccessCode('abcd-efgh jkmn-pqrs')).toBe(code);
   });
 
   it('ne produit pas deux fois le même code', () => {

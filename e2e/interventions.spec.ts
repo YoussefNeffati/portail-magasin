@@ -1,28 +1,15 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { E2E_PASSWORD, E2E_STORE_CODES_FILE } from './support/env';
-import { totp } from './support/totp';
+import { E2E_PASSWORD } from './support/env';
 
 // Comptes fictifs du seed : un compte magasin et le siège informatique (HQ_IT).
 const STORE = '900002';
 const IT = 'informatique@example.test';
 
-function storeCode(gescode: string): string {
-  const codes = JSON.parse(readFileSync(E2E_STORE_CODES_FILE, 'utf8')) as Record<string, string>;
-  const code = codes[gescode];
-  if (!code) throw new Error(`Code du magasin ${gescode} absent de la sortie du seed.`);
-  return code;
-}
-
 async function login(page: Page, identifier: string, password: string) {
   await page.goto('/connexion');
   await page.getByLabel('Identifiant').fill(identifier);
   // Un Gescode bascule le champ en « Code d'accès du magasin ».
-  await page
-    .getByLabel(/^\d+$/.test(identifier) ? 'Code d’accès du magasin' : 'Mot de passe', {
-      exact: true,
-    })
-    .fill(password);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeVisible();
 }
@@ -40,7 +27,7 @@ test('demande d’intervention : création en magasin, qualification, traitement
 }) => {
   // 1. Le magasin déclare une panne, avec photo prise depuis l'appareil.
   const store = await browser.newPage();
-  await login(store, STORE, storeCode(STORE));
+  await login(store, STORE, E2E_PASSWORD);
   await store
     .getByRole('navigation', { name: 'Navigation principale' })
     .getByRole('link', { name: 'Interventions', exact: true })
@@ -72,12 +59,6 @@ test('demande d’intervention : création en magasin, qualification, traitement
   // 2. Le siège informatique qualifie, choisit le prestataire et envoie le bon.
   const hq = await browser.newPage();
   await login(hq, IT, E2E_PASSWORD);
-  await hq.getByRole('button', { name: 'Afficher le QR code' }).click();
-  await hq.getByText('Impossible de scanner ? Saisir la clé à la main').click();
-  const key = (await hq.locator('.manual-key').textContent()) ?? '';
-  await hq.getByLabel('Code à 6 chiffres').fill(totp(key));
-  await hq.getByRole('button', { name: 'Activer' }).click();
-  await hq.getByRole('link', { name: 'Continuer' }).click();
   await hq.goto(url);
   await expect(hq.getByRole('heading', { level: 1, name: `Demande ${number}` })).toBeVisible();
   await hq.getByRole('radio', { name: 'Accepter' }).check();
@@ -124,7 +105,7 @@ test('formulaire de demande utilisable sur un téléphone de 360 px, avec prise 
   browser,
 }) => {
   const page = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true });
-  await login(page, '900001', storeCode('900001'));
+  await login(page, '900001', E2E_PASSWORD);
   await page.goto('/interventions/nouvelle');
   await expect(
     page.getByRole('heading', { name: 'Nouvelle demande d’intervention' }),

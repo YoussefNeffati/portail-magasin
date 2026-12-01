@@ -39,7 +39,7 @@ export function ImportPage() {
   const [preview, setPreview] = useState<ImportPreview>();
   const [onlyErrors, setOnlyErrors] = useState(true);
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string }>();
-  // Suites à donner après l'import (liens d'activation non envoyés, codes magasin à générer).
+  // Suites à donner après l'import (liens d'activation non envoyés).
   const [notices, setNotices] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 

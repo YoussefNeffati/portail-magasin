@@ -4,7 +4,6 @@ import {
   createUserResponseSchema,
   permissionChangeSchema,
   permissionMatrixSchema,
-  storeCodeResponseSchema,
   updateUserRequestSchema,
   userListQuerySchema,
   userListResponseSchema,
@@ -108,14 +107,14 @@ export const userAdminRoutes: FastifyPluginCallbackZod<{ services: AppServices }
   );
 
   app.post(
-    '/admin/users/:id/store-code',
+    '/admin/users/:id/store-password-reset',
     {
       config: { access: { permission: MANAGE } },
-      schema: { params: idParams, response: { 200: storeCodeResponseSchema } },
+      schema: { params: idParams, response: noContent },
     },
     async (request, reply) => {
-      void reply.header('cache-control', 'no-store');
-      return users.renewStoreCode(requirePrincipal(request), request.params.id, request);
+      await users.resetStorePassword(requirePrincipal(request), request.params.id, request);
+      return reply.status(204).send(null);
     },
   );
 

@@ -32,6 +32,7 @@ describeDb('import des comptes utilisateurs (intégration)', () => {
   let entityA: { id: string; code: string };
   let storeA: Awaited<ReturnType<typeof createStore>>;
   let storeB: Awaited<ReturnType<typeof createStore>>;
+  let storeWithoutEmail: Awaited<ReturnType<typeof createStore>>;
   let mrSheetEmail: string;
   let existingEmail: string;
   const tag = String(randomInt(100_000, 999_999));
@@ -44,6 +45,8 @@ describeDb('import des comptes utilisateurs (intégration)', () => {
     const entityB = await createEntity(prisma, 'Entité B');
     storeA = await createStore(prisma, entityA.id);
     storeB = await createStore(prisma, entityB.id);
+    storeWithoutEmail = await createStore(prisma, entityA.id);
+    await prisma.store.update({ where: { id: storeWithoutEmail.id }, data: { email: null } });
     const sheet = await createOrgPerson(prisma, {
       legalEntityId: entityA.id,
       storeIds: [storeA.id],
@@ -132,6 +135,7 @@ describeDb('import des comptes utilisateurs (intégration)', () => {
     ];
     const invalid = [
       row({ type: 'Magasin', gescode: storeB.gescode }),
+      row({ type: 'Magasin', gescode: storeWithoutEmail.gescode }),
       [...person.slice(0, 5), entityA.code, ...person.slice(6)],
       row({
         type: 'Personne',
@@ -144,10 +148,11 @@ describeDb('import des comptes utilisateurs (intégration)', () => {
     ];
 
     const first = (await upload([...valid, ...invalid])).json<ImportPreview>();
-    expect(first.errorCount).toBe(3);
+    expect(first.errorCount).toBe(4);
     const messages = first.rows.flatMap((item) => item.errors.map((error) => error.message));
     expect(messages.join(' | ')).toMatch(/inconnu ou hors de votre périmètre/);
     expect(messages.join(' | ')).toMatch(/en double/);
+    expect(messages.join(' | ')).toMatch(/Magasin sans adresse e-mail/);
     expect(messages.join(' | ')).toMatch(/Valeur « Profil inconnu » inconnue/);
     expect((await admin.post(`/imports/${first.id}/confirm`)).statusCode).toBe(400);
     expect(await prisma.user.count({ where: { login: newEmail } })).toBe(0);
@@ -161,7 +166,7 @@ describeDb('import des comptes utilisateurs (intégration)', () => {
     expect(confirmed.statusCode).toBe(200);
     const body = confirmed.json<{ created: number; updated: number; notices?: string[] }>();
     expect(body.created).toBe(3);
-    expect(body.notices?.join(' ')).toMatch(/1 compte\(s\) magasin créé\(s\) sans code/);
+    expect(body.notices).toBeUndefined();
 
     // Personnes : lien d'activation, jamais de mot de passe ; MR relié à sa fiche.
     expect(mailbox.linkTokenTo(newEmail)).toBeTruthy();
@@ -175,11 +180,11 @@ describeDb('import des comptes utilisateurs (intégration)', () => {
     });
     expect(created.spaceAccesses.map((item) => item.space)).toEqual(['TECHNICAL']);
 
-    // Magasin : compte sans code remis, inutilisable tant que le code n'est pas généré.
+    // Magasin : sans mot de passe tant qu'il ne l'a pas choisi avec le lien reçu à son adresse.
     const store = await prisma.user.findUniqueOrThrow({ where: { login: storeA.gescode } });
-    expect(store.secretRotatedAt).toBeNull();
-    const attempt = await new TestClient(app).login(storeA.gescode, 'ABCD-EFGH-JKLM-NPQR');
-    expect(attempt.statusCode).toBe(401);
+    expect(store.passwordHash).toBeNull();
+    expect(mailbox.linkTokenTo(storeA.email ?? '')).toBeTruthy();
+    expect(mailbox.lastTo(storeA.email ?? '')?.text).toContain(storeA.gescode);
 
     // Traçabilité : chaque compte créé est journalisé avec l'import.
     expect(

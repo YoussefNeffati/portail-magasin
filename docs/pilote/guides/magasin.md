@@ -3,8 +3,12 @@
 **Se connecter**
 
 - **Identifiant** : le Gescode du magasin.
-- **Code d'accès** : remis par le siège. Ne le notez ni sur un post-it ni dans un mail. En cas de doute, demandez
-  un nouveau code au support.
+- **Mot de passe** : choisi par le magasin avec le lien reçu sur l'adresse e-mail du magasin (12 caractères au
+  moins ; une phrase convient). Ne le notez ni sur un post-it ni dans un mail.
+- **Mot de passe oublié** : sur la page de connexion, « Mot de passe oublié ? », saisissez le Gescode ; le lien
+  arrive sur l'adresse e-mail du magasin.
+- Au départ d'une personne qui le connaît, ou en cas de doute : changez-le dans « Mon compte », ou demandez au
+  siège de le réinitialiser.
 - La session se ferme après 30 minutes d'inactivité et au bout de 12 heures au plus.
 
 **À chaque dépôt**, indiquez **votre prénom, votre nom et votre fonction**. Le compte du magasin est partagé :

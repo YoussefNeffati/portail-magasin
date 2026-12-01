@@ -57,9 +57,9 @@ describeDb('demandes d’intervention (intégration)', () => {
     const accountA = await createStoreAccount(prisma, storeA);
     const accountB = await createStoreAccount(prisma, storeB);
     shopA = new TestClient(app);
-    await shopA.loginFully(accountA.gescode, accountA.accessCode);
+    await shopA.loginFully(accountA.gescode, accountA.password);
     shopB = new TestClient(app);
-    await shopB.loginFully(accountB.gescode, accountB.accessCode);
+    await shopB.loginFully(accountB.gescode, accountB.password);
     const login = async (role: 'HQ_TECH' | 'HQ_IT' | 'ADMIN') => {
       const person = await createPerson(prisma, { role, legalEntityIds: [entity.id], mfa: true });
       const client = new TestClient(app);
@@ -202,7 +202,7 @@ describeDb('demandes d’intervention (intégration)', () => {
     const store = await createStore(prisma, entity.id);
     const account = await createStoreAccount(prisma, store);
     const shop = new TestClient(app);
-    await shop.loginFully(account.gescode, account.accessCode);
+    await shop.loginFully(account.gescode, account.password);
     const ids: string[] = [];
     for (let i = 0; i < 5; i += 1) {
       const response = await newRequest(shop);
