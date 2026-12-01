@@ -15,10 +15,62 @@ export const REDACTED_PATHS = [
   '*.secret',
 ];
 
+/** Chemin seul : la requête (« ?token=… », « ?q=<nom> ») n'est jamais journalisée. */
+export function pathOnly(url: string | undefined): string | undefined {
+  return url?.split('?')[0];
+}
+
+interface LoggedRequest {
+  id?: unknown;
+  method?: unknown;
+  url?: string;
+  routeOptions?: { url?: string };
+}
+
+interface LoggedError {
+  name?: string;
+  code?: unknown;
+  message?: string;
+  stack?: string;
+}
+
+/**
+ * Sérialiseurs des journaux (revue de sécurité 2026-12, LOG-1 et LOG-2) : la requête est réduite
+ * à sa méthode, son chemin et sa route ; une erreur Prisma ne journalise ni son message ni sa pile,
+ * qui peuvent reprendre les valeurs de la requête SQL (adresses, noms).
+ */
+export const LOG_SERIALIZERS = {
+  req(request: LoggedRequest) {
+    return {
+      method: request.method,
+      url: pathOnly(request.url),
+      route: request.routeOptions?.url,
+      correlationId: request.id,
+    };
+  },
+  err(error: LoggedError) {
+    const fromDatabase = error.name?.startsWith('PrismaClient') === true;
+    return {
+      type: error.name,
+      code: error.code,
+      message: fromDatabase ? '[message de la base masqué]' : error.message,
+      ...(fromDatabase ? {} : { stack: error.stack }),
+    };
+  },
+};
+
+/** Options communes à tous les journaux du portail (serveur, tests). */
+export function baseLoggerOptions(): LoggerOptions {
+  return {
+    redact: { paths: REDACTED_PATHS, censor: '[masqué]' },
+    serializers: LOG_SERIALIZERS,
+  };
+}
+
 export function loggerOptions(config: AppConfig): LoggerOptions {
   return {
+    ...baseLoggerOptions(),
     level: config.LOG_LEVEL,
-    redact: { paths: REDACTED_PATHS, censor: '[masqué]' },
     ...(config.NODE_ENV === 'development'
       ? { transport: { target: 'pino-pretty', options: { translateTime: 'SYS:HH:MM:ss' } } }
       : {}),

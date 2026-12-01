@@ -101,9 +101,15 @@ identité managée pour accéder à la base, au stockage et au coffre. Rotation 
 
 ## Vérifications avant toute ouverture à de vraies données
 
-- [ ] Registre RGPD à jour, avis du DPO, analyse d'impact si exigée.
-- [ ] Revue d'architecture de sécurité faite par la DSI.
-- [ ] Test d'intrusion ou revue de code de sécurité réalisés.
-- [ ] Sauvegardes et restauration testées.
-- [ ] Procédure de désactivation des comptes en place avec la RH.
-- [ ] Information des salariés (et consultation du CSE si requise : à vérifier avec la DRH et le juridique).
+État au 2026-12-01 (fin de la phase 8). Une case ouverte bloque l'ouverture à de vraies données.
+
+| Vérification | État | Responsable | Commentaire |
+|---|---|---|---|
+| Registre RGPD à jour, avis du DPO, analyse d'impact si exigée | ☐ Ouvert | DPO, DRH | Questions E1, E5, E12 de `docs/06` ; aucune donnée réelle avant l'avis |
+| Revue d'architecture de sécurité faite par la DSI | ☐ Ouvert | DSI | Support : `docs/01`, ce document, `docs/securite/revue-2026-12.md` |
+| Test d'intrusion ou revue de code de sécurité réalisés | ◐ Revue de code faite ; test d'intrusion à faire | Équipe projet ; DSI (prestataire) | Revue `docs/securite/revue-2026-12.md` : aucun constat critique ; un constat élevé ouvert (UPL-1, antivirus, DSI) |
+| Sauvegardes et restauration testées | ◐ Testées en local, chronométrées ; recette Azure à faire | Exploitation (phase 9) | `docs/exploitation/restauration.md` |
+| Procédure de désactivation des comptes en place avec la RH | ◐ Outil prêt ; procédure à signer avec la RH | DRH, administrateur | Écran « Comptes » (comptes actifs, export, désactivation immédiate) ; nouveau code magasin à chaque départ |
+| Information des salariés (et consultation du CSE si requise) | ☐ Ouvert | DRH, juridique | Question E5 de `docs/06` |
+| Antivirus réel des pièces jointes | ☐ Ouvert | DSI | Question F3 ; la production refuse de démarrer sans acceptation explicite de l'analyse simulée |
+| Alertes testées (une alerte déclenchée volontairement et reçue) | ◐ Testées automatiquement ; recette à faire | Exploitation | `docs/exploitation/observabilite.md` |

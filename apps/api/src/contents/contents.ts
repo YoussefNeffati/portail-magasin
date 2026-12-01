@@ -13,6 +13,7 @@ import { canEditContent } from '../policy/contents.js';
 import { storeScope, type Principal } from '../policy/policy.js';
 import { actorOf } from '../policy/principal.js';
 import type { AppServices } from '../services.js';
+import { LIST_CAP } from '../security/limits.js';
 
 type ContentRow = Prisma.ContentPageGetPayload<object>;
 
@@ -78,6 +79,7 @@ export class ContentService {
         ...(filters.kind ? { kind: filters.kind } : {}),
       },
       orderBy: [{ space: 'asc' }, { order: 'asc' }, { title: 'asc' }],
+      take: LIST_CAP,
     });
     return { items: rows.map((row) => this.toSummary(row)) };
   }

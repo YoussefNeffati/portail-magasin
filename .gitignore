@@ -33,3 +33,6 @@ apps/api/src/generated/
 playwright-report/
 test-results/
 apps/web/dev-dist/
+
+# Sauvegardes locales (jamais versionnées)
+/backups/

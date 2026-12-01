@@ -49,4 +49,44 @@ describe('loadConfig', () => {
   it('refuse un port hors limites', () => {
     expect(() => loadConfig({ ...TEST_ENV, PORT: '70000' })).toThrow(/PORT : valeur invalide/);
   });
+
+  describe('production (revue de sécurité 2026-12)', () => {
+    const production = {
+      ...TEST_ENV,
+      NODE_ENV: 'production',
+      APP_BASE_URL: 'https://portail.example.test',
+      MAIL_PROVIDER: 'graph',
+      GRAPH_TENANT_ID: 'fictif',
+      GRAPH_CLIENT_ID: 'fictif',
+      GRAPH_CLIENT_SECRET: 'fictif',
+      ALLOW_SIMULATED_MALWARE_SCANNER: 'true',
+    };
+
+    it('accepte une configuration de production complète', () => {
+      expect(loadConfig(production).NODE_ENV).toBe('production');
+    });
+
+    it('refuse les mails simulés, qui écriraient les jetons dans les journaux', () => {
+      for (const provider of ['console', 'file'])
+        expect(() => loadConfig({ ...production, MAIL_PROVIDER: provider })).toThrow(
+          /MAIL_PROVIDER : seul graph est autorisé en production/,
+        );
+    });
+
+    it('refuse une adresse en http (cookies sans Secure)', () => {
+      expect(() =>
+        loadConfig({ ...production, APP_BASE_URL: 'http://portail.example.test' }),
+      ).toThrow(/APP_BASE_URL : doit être en https/);
+    });
+
+    it('exige d’accepter explicitement l’antivirus simulé', () => {
+      expect(() =>
+        loadConfig({ ...production, ALLOW_SIMULATED_MALWARE_SCANNER: undefined }),
+      ).toThrow(/ALLOW_SIMULATED_MALWARE_SCANNER/);
+    });
+
+    it('ne fait confiance à aucun mandataire par défaut', () => {
+      expect(loadConfig(production).TRUST_PROXY_HOPS).toBe(0);
+    });
+  });
 });

@@ -17,6 +17,7 @@ import { personScope } from '../policy/scopes.js';
 import type { AppServices } from '../services.js';
 import { assertPersonLinks, crossEntityMessage } from './coherence.js';
 import { defined } from './defined.js';
+import { LIST_CAP } from '../security/limits.js';
 
 export const PERSON_INCLUDE = {
   manager: { select: { id: true, firstName: true, lastName: true } },
@@ -53,6 +54,7 @@ export class PersonService {
   async list(principal: Principal, query: z.output<typeof personListQuerySchema>) {
     const scope = await personScope(this.services.prisma, principal);
     const people = await this.services.prisma.person.findMany({
+      take: LIST_CAP,
       where: {
         AND: [
           scope,

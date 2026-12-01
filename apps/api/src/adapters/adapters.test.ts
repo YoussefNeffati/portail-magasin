@@ -52,7 +52,8 @@ describe('createAdapters', () => {
 
   it('avertit si les adaptateurs de développement tournent en production', () => {
     const log = logger();
-    createAdapters(testConfig({ NODE_ENV: 'production' }), log, testPrisma());
+    // Configuration construite à la main : loadConfig refuse déjà ces adaptateurs en production.
+    createAdapters({ ...testConfig(), NODE_ENV: 'production' }, log, testPrisma());
     expect(log.warn).toHaveBeenCalledOnce();
   });
 });

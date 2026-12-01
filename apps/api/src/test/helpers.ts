@@ -24,6 +24,8 @@ export const TEST_ENV = {
   // Clé factice, propre aux tests.
   AUTH_SECRET_KEY: Buffer.alloc(32, 7).toString('base64'),
   AUTH_MIN_RESPONSE_MS: '0',
+  // Les tests enchaînent des milliers de requêtes ; les limites ont leur propre test.
+  RATE_LIMITS: 'off',
 } as const;
 
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {

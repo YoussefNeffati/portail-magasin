@@ -48,6 +48,13 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // Scénarios k6 : variables globales fournies par l'outil (pas Node).
+    files: ['scripts/charge/**/*.js'],
+    languageOptions: {
+      globals: { __ENV: 'readonly', __VU: 'readonly', open: 'readonly' },
+    },
+  },
+  {
     files: ['apps/api/**/*.ts', 'packages/**/*.ts', 'e2e/**/*.ts', '*.ts'],
     languageOptions: { globals: globals.node },
   },

@@ -13,6 +13,7 @@ import type { Principal } from '../policy/policy.js';
 import { actorOf, requirePrincipal } from '../policy/principal.js';
 import { sharedOrEntityScope } from '../policy/scopes.js';
 import type { AppServices } from '../services.js';
+import { LIST_CAP } from '../security/limits.js';
 
 /** Visibilité (hypothèse B6) : élément partagé (sans entité) ou de l'une des entités de l'utilisateur. */
 const visibleEntity = sharedOrEntityScope;
@@ -59,6 +60,7 @@ export class ProviderService {
 
   async list(principal: Principal, query: z.output<typeof providerListQuerySchema>) {
     const providers = await this.services.prisma.provider.findMany({
+      take: LIST_CAP,
       where: {
         AND: [
           visibleEntity(principal),

@@ -19,6 +19,7 @@ import { SanctionService } from './hr/sanctions.js';
 import { InterventionService } from './interventions/intervention-service.js';
 import { legalRoutes } from './legal/routes.js';
 import { contentRoutes } from './contents/routes.js';
+import { observabilityRoutes } from './observability/routes.js';
 import { pilotageRoutes } from './pilotage/routes.js';
 import { interventionRoutes } from './interventions/routes.js';
 import { WorkOrderService } from './interventions/work-orders.js';
@@ -37,6 +38,7 @@ import { healthRoutes } from './routes/health.js';
 import { createServices, type AppServices } from './services.js';
 import { isWebNavigation, registerWebApp } from './static.js';
 import { userAdminRoutes } from './users/routes.js';
+import { REQUEST_TIMEOUT_MS, registerRateLimits } from './security/limits.js';
 
 export interface AppDependencies {
   config: AppConfig;
@@ -71,8 +73,16 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   const { config } = deps;
   const app = Fastify({
     ...(deps.logger ? { loggerInstance: deps.logger } : { logger: false }),
-    trustProxy: config.NODE_ENV === 'production',
+    // Seuls les N derniers mandataires sont crus (revue de sécurité 2026-12) : sinon un client
+    // choisit son adresse IP via X-Forwarded-For et contourne la limitation par IP.
+    // (équivalent de proxy-addr pour un nombre de sauts : on croit les `hops` premiers sauts)
+    trustProxy:
+      config.TRUST_PROXY_HOPS > 0
+        ? (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS
+        : false,
     bodyLimit: 1024 * 1024,
+    // Une requête qui traîne (client lent, export bloqué) est coupée.
+    requestTimeout: REQUEST_TIMEOUT_MS,
     logController: new LogController({ requestIdLogLabel: 'correlationId' }),
     genReqId(request) {
       const incoming = request.headers[CORRELATION_ID_HEADER];
@@ -122,6 +132,15 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   app.setErrorHandler(handleError);
 
   const services = createServices(config, deps.prisma, deps.adapters, app.log);
+  // Métriques (route déclarée, jamais l'URL brute : ni identifiant ni paramètre).
+  app.addHook('onResponse', async (request, reply) => {
+    services.metrics.recordRequest(
+      request.method,
+      request.routeOptions.url,
+      reply.statusCode,
+      reply.elapsedTime,
+    );
+  });
   app.decorate('services', services);
   await app.register(cookie);
   const registry = registerAccessControl(app, {
@@ -132,6 +151,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     secureCookies: services.cookie.secure,
   });
   app.decorate('routeRegistry', registry);
+  await registerRateLimits(app, config);
 
   await app.register(healthRoutes, { database: deps.database });
   await app.register(authRoutes, { services });
@@ -160,6 +180,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await app.register(legalRoutes, { services });
   await app.register(contentRoutes, { services });
   await app.register(pilotageRoutes, { services });
+  await app.register(observabilityRoutes, { services });
   await app.register(userAdminRoutes, { services });
   await app.register(auditRoutes, { services });
   deps.extraRoutes?.(app, services);

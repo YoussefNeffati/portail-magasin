@@ -129,6 +129,7 @@ export class FinanceAuditService {
   async models(): Promise<AuditModelDto[]> {
     const rows = await this.services.prisma.financeAuditModel.findMany({
       orderBy: { version: 'desc' },
+      take: 200,
     });
     const current = rows[0]?.version ?? 0;
     return rows.map((row) => this.toModel(row, current));
@@ -264,7 +265,7 @@ export class FinanceAuditService {
 
   private async load(principal: Principal, id: string): Promise<AuditRow> {
     const row = await this.services.prisma.financeAudit.findFirst({
-      where: { id, ...financeAuditScope(principal) },
+      where: { AND: [{ id }, financeAuditScope(principal)] },
       include: INCLUDE,
     });
     if (!row) throw new AppError('NOT_FOUND', 'Audit introuvable.');

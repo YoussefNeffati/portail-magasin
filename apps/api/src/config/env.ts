@@ -80,6 +80,30 @@ const envSchema = z
     GRAPH_CLIENT_SECRET: optionalText,
     BLOB_ACCOUNT_URL: optionalText,
     BLOB_CONTAINER: optionalText,
+    /**
+     * Nombre de mandataires inverses de confiance devant l'API (App Service : 1). 0 : l'en-tête
+     * X-Forwarded-For est ignoré. Une valeur « tout faire confiance » permettrait de falsifier
+     * l'adresse IP (limitation de débit, journal d'audit).
+     */
+    TRUST_PROXY_HOPS: intSetting(0, 0, 5),
+    /** Jeton du point /metrics (Key Vault en production) ; absent : /metrics répond 404. */
+    METRICS_TOKEN: z.preprocess(emptyAsUndefined, z.string().min(32).optional()),
+    /** Destinataires des alertes d'exploitation (virgules) ; à défaut, les administrateurs actifs. */
+    OPS_ALERT_EMAILS: optionalText,
+    /** Seuils d'alerte : erreurs 5xx en 5 min, retard de la file (min), échecs de connexion en 15 min. */
+    ALERT_SERVER_ERRORS: intSetting(10, 1, 10_000),
+    ALERT_QUEUE_DELAY_MINUTES: intSetting(15, 1, 1440),
+    ALERT_LOGIN_FAILURES: intSetting(30, 1, 100_000),
+    /** Limitation de débit par catégorie de route (désactivée seulement dans les tests unitaires). */
+    RATE_LIMITS: z.preprocess(emptyAsUndefined, z.enum(['on', 'off']).default('on')),
+    /**
+     * Analyse antivirus simulée (F3, en attente de la solution de la DSI). En production, elle
+     * doit être acceptée explicitement, pour une recette sur données fictives uniquement.
+     */
+    ALLOW_SIMULATED_MALWARE_SCANNER: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['true', 'false']).default('false'),
+    ),
   })
   .superRefine((env, ctx) => {
     const requireWhen = (condition: boolean, keys: (keyof typeof env)[], reason: string) => {
@@ -95,12 +119,30 @@ const envSchema = z
       ['GRAPH_TENANT_ID', 'GRAPH_CLIENT_ID', 'GRAPH_CLIENT_SECRET'],
       'MAIL_PROVIDER=graph',
     );
-    if (env.NODE_ENV === 'production' && env.MAIL_PROVIDER === 'file') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['MAIL_PROVIDER'],
-        message: 'file est réservé au développement et aux tests',
-      });
+    if (env.NODE_ENV === 'production') {
+      // Revue de sécurité 2026-12 : les mails simulés écriraient les liens d'activation et de
+      // réinitialisation (jetons) dans les journaux ou sur disque.
+      if (env.MAIL_PROVIDER !== 'graph')
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MAIL_PROVIDER'],
+          message:
+            'seul graph est autorisé en production (console et file sont réservés au développement)',
+        });
+      // Cookies « Secure » et HSTS n'existent qu'en HTTPS.
+      if (!env.APP_BASE_URL.startsWith('https://'))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['APP_BASE_URL'],
+          message: 'doit être en https:// en production',
+        });
+      if (env.ALLOW_SIMULATED_MALWARE_SCANNER !== 'true')
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ALLOW_SIMULATED_MALWARE_SCANNER'],
+          message:
+            'aucun antivirus réel n’est branché (F3) : mettre true pour une recette sur données fictives uniquement',
+        });
     }
     requireWhen(
       env.FILE_STORAGE === 'blob',

@@ -188,7 +188,9 @@ export class SanctionService {
     if (input.sourceDiscrepancyId) {
       // Pré-remplissage depuis un écart (phase 4) : l'écart doit être dans le périmètre et du magasin.
       const source = await prisma.cashDiscrepancy.findFirst({
-        where: { id: input.sourceDiscrepancyId, storeId: store.id, ...discrepancyScope(principal) },
+        where: {
+          AND: [{ id: input.sourceDiscrepancyId, storeId: store.id }, discrepancyScope(principal)],
+        },
       });
       if (!source) throw new AppError('VALIDATION_ERROR', 'Écart de caisse introuvable.');
     }
@@ -350,7 +352,7 @@ export class SanctionService {
 
   private async loadDetail(principal: Principal, id: string): Promise<Row> {
     const row = await this.services.prisma.disciplinaryRequest.findFirst({
-      where: { id, ...sanctionDetailScope(principal) },
+      where: { AND: [{ id }, sanctionDetailScope(principal)] },
       include: INCLUDE,
     });
     if (!row) throw new AppError('NOT_FOUND', 'Dossier introuvable.');
@@ -359,7 +361,7 @@ export class SanctionService {
 
   private async loadForStatus(principal: Principal, id: string): Promise<Row> {
     const row = await this.services.prisma.disciplinaryRequest.findFirst({
-      where: { id, ...sanctionStatusScope(principal) },
+      where: { AND: [{ id }, sanctionStatusScope(principal)] },
       include: INCLUDE,
     });
     if (!row) throw new AppError('NOT_FOUND', 'Dossier introuvable.');
