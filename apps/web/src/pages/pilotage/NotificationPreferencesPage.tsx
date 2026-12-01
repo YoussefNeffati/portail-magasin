@@ -24,6 +24,7 @@ export function NotificationPreferencesPage({ admin = false }: { admin?: boolean
       </p>
       {error && <Alert tone="error">{error}</Alert>}
       {data && <PreferencesForm key={JSON.stringify(data)} path={path} initial={data} />}
+      {admin && <TestAlert />}
     </section>
   );
 }
@@ -72,5 +73,34 @@ function PreferencesForm({ path, initial }: { path: string; initial: Notificatio
         </button>
       </div>
     </form>
+  );
+}
+
+/** Vérifie la chaîne d'alerte de bout en bout (recette, runbook « Alertes »). */
+function TestAlert() {
+  const [sent, setSent] = useState(false);
+  const { run, busy, message } = useAction(() => {
+    setSent(true);
+  });
+  return (
+    <section aria-labelledby="titre-alerte-test" className="card">
+      <h2 id="titre-alerte-test">Alertes d’exploitation</h2>
+      <p className="hint">
+        Envoie une alerte de test aux destinataires des alertes, pour vérifier qu’elles arrivent.
+      </p>
+      {message && <Alert tone="error">{message}</Alert>}
+      {sent && <Alert tone="success">Alerte de test envoyée.</Alert>}
+      <button
+        type="button"
+        className="button-secondary"
+        disabled={busy}
+        onClick={() => {
+          setSent(false);
+          void run(() => api('/admin/alerts/test', { method: 'POST' }));
+        }}
+      >
+        Envoyer une alerte de test
+      </button>
+    </section>
   );
 }

@@ -19,6 +19,7 @@ import { SanctionService } from './hr/sanctions.js';
 import { InterventionService } from './interventions/intervention-service.js';
 import { legalRoutes } from './legal/routes.js';
 import { contentRoutes } from './contents/routes.js';
+import { observabilityRoutes } from './observability/routes.js';
 import { pilotageRoutes } from './pilotage/routes.js';
 import { interventionRoutes } from './interventions/routes.js';
 import { WorkOrderService } from './interventions/work-orders.js';
@@ -131,6 +132,15 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   app.setErrorHandler(handleError);
 
   const services = createServices(config, deps.prisma, deps.adapters, app.log);
+  // Métriques (route déclarée, jamais l'URL brute : ni identifiant ni paramètre).
+  app.addHook('onResponse', async (request, reply) => {
+    services.metrics.recordRequest(
+      request.method,
+      request.routeOptions.url,
+      reply.statusCode,
+      reply.elapsedTime,
+    );
+  });
   app.decorate('services', services);
   await app.register(cookie);
   const registry = registerAccessControl(app, {
@@ -170,6 +180,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await app.register(legalRoutes, { services });
   await app.register(contentRoutes, { services });
   await app.register(pilotageRoutes, { services });
+  await app.register(observabilityRoutes, { services });
   await app.register(userAdminRoutes, { services });
   await app.register(auditRoutes, { services });
   deps.extraRoutes?.(app, services);

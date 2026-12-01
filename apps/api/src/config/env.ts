@@ -86,6 +86,14 @@ const envSchema = z
      * l'adresse IP (limitation de débit, journal d'audit).
      */
     TRUST_PROXY_HOPS: intSetting(0, 0, 5),
+    /** Jeton du point /metrics (Key Vault en production) ; absent : /metrics répond 404. */
+    METRICS_TOKEN: z.preprocess(emptyAsUndefined, z.string().min(32).optional()),
+    /** Destinataires des alertes d'exploitation (virgules) ; à défaut, les administrateurs actifs. */
+    OPS_ALERT_EMAILS: optionalText,
+    /** Seuils d'alerte : erreurs 5xx en 5 min, retard de la file (min), échecs de connexion en 15 min. */
+    ALERT_SERVER_ERRORS: intSetting(10, 1, 10_000),
+    ALERT_QUEUE_DELAY_MINUTES: intSetting(15, 1, 1440),
+    ALERT_LOGIN_FAILURES: intSetting(30, 1, 100_000),
     /** Limitation de débit par catégorie de route (désactivée seulement dans les tests unitaires). */
     RATE_LIMITS: z.preprocess(emptyAsUndefined, z.enum(['on', 'off']).default('on')),
     /**
