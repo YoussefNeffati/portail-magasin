@@ -8,7 +8,8 @@
 - [ ] Liste de contrôle de `docs/05-securite-rgpd.md` cochée : registre, avis du DPO, revue de la DSI,
       information des salariés et, si requise, consultation du CSE (E5).
 - [ ] Revue de sécurité `docs/securite/revue-2026-12.md` : aucun constat critique ou élevé ouvert. Le constat
-      ANTIVIRUS (F3) doit être levé, car un antivirus réel est branché avant toute pièce jointe réelle.
+      ANTIVIRUS (F3) est levé par Defender for Storage : vérifier sur la prod qu'un PDF déposé est accepté
+      (`docs/exploitation/jour-j.md`).
 - [ ] Essais sur Azure, en recette si elle existe, sinon **sur la production avant la première donnée réelle**
       (F14) :
   - restauration chronométrée (base `*_restore`) ;

@@ -18,6 +18,9 @@ param adminObjectId string
 param adminName string
 @allowed(['Group', 'User', 'ServicePrincipal'])
 param adminType string
+@description('Identité managée de l\'application : administrateur Entra du serveur (crée sa base et la migre).')
+param appIdentityPrincipalId string
+param appIdentityName string
 @description('Accès privé (production) : sous-réseau délégué et zone DNS privée ; vide sinon.')
 param delegatedSubnetId string = ''
 param privateDnsZoneId string = ''
@@ -58,15 +61,25 @@ resource admin 'Microsoft.DBforPostgreSQL/flexibleServers/administrators@2022-12
   }
 }
 
-resource database 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2022-12-01' = {
+// Décision de décembre 2026 (réseau privé en production) : l'identité de l'application est
+// administratrice Entra du serveur, dédié au portail. Aucune étape manuelle depuis un poste : au
+// premier démarrage, l'application crée sa base (dont elle est propriétaire) puis la migre
+// (apps/api/scripts/demarrage.mjs). Créée après l'administrateur humain : une opération à la fois.
+resource appAdmin 'Microsoft.DBforPostgreSQL/flexibleServers/administrators@2022-12-01' = {
   parent: server
-  name: 'portail'
-  properties: { charset: 'UTF8', collation: 'en_US.utf8' }
+  name: appIdentityPrincipalId
+  dependsOn: [admin]
+  properties: {
+    principalName: appIdentityName
+    principalType: 'ServicePrincipal'
+    tenantId: subscription().tenantId
+  }
 }
 
 // Hors production uniquement : accès réservé aux services Azure (pas d'adresse publique ouverte).
 resource azureServices 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2022-12-01' = if (!privateAccess) {
   parent: server
+  dependsOn: [requireTls]
   name: 'services-azure'
   properties: { startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }
 }
@@ -74,10 +87,12 @@ resource azureServices 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@
 // Connexions chiffrées obligatoires.
 resource requireTls 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2022-12-01' = {
   parent: server
+  dependsOn: [appAdmin]
   name: 'require_secure_transport'
   properties: { value: 'on', source: 'user-override' }
 }
 
 output name string = server.name
 output host string = server.properties.fullyQualifiedDomainName
-output databaseName string = database.name
+// Base créée par l'application au premier démarrage (elle en est propriétaire).
+output databaseName string = 'portail'

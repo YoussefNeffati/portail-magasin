@@ -129,8 +129,9 @@ seule fois, si `SEED_DEMO_PASSWORD` est vide, le mot de passe commun des comptes
 
 - Infrastructure en code (Bicep) dans `infra/` : environnements `dev` et `prod` (`recette` facultative), identité managée,
   secrets en Key Vault, réseau privé en production (`docs/adr/0003-deploiement-azure.md`).
-- Depuis zéro, en une procédure : `./infra/scripts/paquet.sh artifact` puis
-  `./infra/scripts/deployer.sh <env> <groupe> artifact.zip` (`docs/exploitation/deploiement.md`).
+- Première mise en service en une journée, pas à pas : `docs/exploitation/jour-j.md` (`preparer.sh`,
+  `deployer.sh`, `configurer-messagerie.sh`, `configurer-github.sh` dans `infra/scripts/`).
+- Antivirus des pièces jointes : Microsoft Defender for Storage (activé par l'infrastructure).
 - Processus d'évolution : PR, puis **aperçu sur dev** (étiquette `apercu-dev`), fusion, puis `prod` sur approbation
   tracée (`.github/workflows/apercu.yml`, `deploiement.yml`). Recette facultative, sur demande. Version (commit)
   affichée en pied de page.

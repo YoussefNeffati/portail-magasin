@@ -1,6 +1,7 @@
-// Production : domaine personnalisé, réseau privé, sauvegardes géo-redondantes, haute disponibilité.
-// Ne jamais déployer tant que l'antivirus réel (F3) n'est pas branché : allowSimulatedMalwareScanner
-// reste à false et l'application refuse de démarrer sans antivirus accepté.
+// Production : réseau privé, sauvegardes géo-redondantes, haute disponibilité, antivirus réel
+// (Defender for Storage, F3) : allowSimulatedMalwareScanner reste à false.
+// Modèle versionné, sans valeur de l'entreprise : infra/scripts/preparer.sh en fait une copie
+// locale remplie (prod.local.bicepparam, non versionnée), utilisée par deployer.sh.
 using '../main.bicep'
 
 param environmentName = 'prod'
@@ -10,7 +11,9 @@ param costCenter = 'a-fournir'
 param planSku = 'P1v3'
 param instanceCount = 2
 param useSlot = true
-param customDomain = 'portail.example.test'
+// Domaine personnalisé : vide au premier déploiement (adresse …azurewebsites.net en HTTPS) ; à
+// renseigner ensuite, une fois les enregistrements DNS créés, puis relancer deployer.sh.
+param customDomain = ''
 param graphDefaultSender = 'portail@example.test'
 param graphAllowedSenders = 'portail@example.test'
 param allowSimulatedMalwareScanner = false

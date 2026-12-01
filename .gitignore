@@ -9,6 +9,8 @@ coverage/
 .env
 .env.*
 !.env.example
+# Paramètres Azure remplis avec les valeurs de l'entreprise (infra/scripts/preparer.sh)
+infra/env/*.local.bicepparam
 
 # Prototype de référence et toute donnée réelle : ne jamais versionner
 reference/

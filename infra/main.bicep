@@ -34,6 +34,8 @@ param postgresAdminName string
 param postgresAdminType string = 'Group'
 param storageSku string = 'Standard_LRS'
 param softDeleteDays int = 30
+@description('Plafond mensuel de l\'analyse antivirus Defender for Storage, en Go.')
+param malwareScanCapGB int = 100
 
 // Réseau privé (production)
 param privateNetwork bool
@@ -82,6 +84,7 @@ module stockage 'modules/stockage.bicep' = {
     suffix: suffix
     softDeleteDays: softDeleteDays
     skuName: storageSku
+    malwareScanCapGB: malwareScanCapGB
   }
 }
 
@@ -113,6 +116,8 @@ module postgres 'modules/postgres.bicep' = {
     adminObjectId: postgresAdminObjectId
     adminName: postgresAdminName
     adminType: postgresAdminType
+    appIdentityPrincipalId: identity.properties.principalId
+    appIdentityName: identity.name
     delegatedSubnetId: privateNetwork ? reseau!.outputs.postgresSubnetId : ''
     privateDnsZoneId: privateNetwork ? reseau!.outputs.postgresDnsZoneId : ''
   }
@@ -123,6 +128,7 @@ module roles 'modules/roles.bicep' = {
   params: {
     principalId: identity.properties.principalId
     storageAccountName: stockage.outputs.name
+    scanContainerName: stockage.outputs.scanContainerName
     keyVaultName: coffre.outputs.name
   }
 }
@@ -142,6 +148,7 @@ module application 'modules/application.bicep' = {
     keyVaultUri: coffre.outputs.uri
     blobEndpoint: stockage.outputs.blobEndpoint
     blobContainer: stockage.outputs.containerName
+    scanContainer: stockage.outputs.scanContainerName
     postgresHost: postgres.outputs.host
     databaseName: postgres.outputs.databaseName
     graphDefaultSender: graphDefaultSender
