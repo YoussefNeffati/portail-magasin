@@ -182,7 +182,6 @@ resource plan 'Microsoft.Web/serverfarms@2022-09-01' existing = {
 
 module domaine 'modules/domaine.bicep' = if (!empty(customDomain)) {
   name: 'domaine'
-  dependsOn: [application]
   params: {
     siteName: application.outputs.siteName
     location: location

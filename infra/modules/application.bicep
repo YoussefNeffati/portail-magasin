@@ -67,6 +67,9 @@ var settings = {
   WEBSITE_RUN_FROM_PACKAGE: '1'
 }
 
+// Les boucles ne sont permises qu'à la racine d'une variable : liste construite à part.
+var appSettingList = [for setting in items(settings): { name: setting.key, value: setting.value }]
+
 var ipRules = [for (range, index) in allowedIpRanges: {
   name: 'autorise-${index}'
   ipAddress: range
@@ -85,7 +88,7 @@ var siteConfig = {
   healthCheckPath: '/health'
   vnetRouteAllEnabled: !empty(appSubnetId)
   ipSecurityRestrictions: empty(allowedIpRanges) ? [] : ipRules
-  appSettings: [for setting in items(settings): { name: setting.key, value: setting.value }]
+  appSettings: appSettingList
 }
 
 resource plan 'Microsoft.Web/serverfarms@2022-09-01' = {
