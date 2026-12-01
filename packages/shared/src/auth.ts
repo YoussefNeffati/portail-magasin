@@ -57,10 +57,16 @@ export const sessionUserSchema = z.object({
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
+/** Environnement de déploiement : le portail affiche un bandeau « DÉMO » hors production. */
+export const APP_ENVIRONMENTS = ['local', 'dev', 'recette', 'prod'] as const;
+export const appEnvironmentSchema = z.enum(APP_ENVIRONMENTS);
+export type AppEnvironment = z.infer<typeof appEnvironmentSchema>;
+
 export const sessionResponseSchema = z.discriminatedUnion('authenticated', [
-  z.object({ authenticated: z.literal(false) }),
+  z.object({ authenticated: z.literal(false), environment: appEnvironmentSchema.optional() }),
   z.object({
     authenticated: z.literal(true),
+    environment: appEnvironmentSchema.optional(),
     stage: sessionStageSchema,
     csrfToken: z.string(),
     expiresAt: z.iso.datetime(),

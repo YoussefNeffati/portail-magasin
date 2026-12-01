@@ -1,4 +1,4 @@
-import type { Permission, SessionResponse, SessionStage } from '@portail/shared';
+import type { AppEnvironment, Permission, SessionResponse, SessionStage } from '@portail/shared';
 import { createContext, use } from 'react';
 
 export type ActiveSession = Extract<SessionResponse, { authenticated: true }>;
@@ -6,6 +6,8 @@ export type ActiveSession = Extract<SessionResponse, { authenticated: true }>;
 export interface AuthState {
   status: 'loading' | 'anonymous' | 'authenticated';
   session: ActiveSession | null;
+  /** Environnement servi par l'API (bandeau « DÉMO » hors production). */
+  environment: AppEnvironment | null;
   refresh: () => Promise<SessionResponse>;
   login: (identifier: string, secret: string) => Promise<SessionStage>;
   logout: () => Promise<void>;

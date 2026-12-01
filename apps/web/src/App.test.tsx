@@ -125,3 +125,23 @@ describe('connexion', () => {
     expect(logout?.headers['x-csrf-token']).toBe('jeton-csrf-de-test');
   });
 });
+
+describe('bandeau d’environnement', () => {
+  it.each(['dev', 'recette'])(
+    'affiche « DÉMO » en %s, dès la page de connexion',
+    async (environment) => {
+      mockApi({ 'GET /auth/session': { body: { authenticated: false, environment } } });
+      renderAt('/connexion');
+      expect(await screen.findByRole('note')).toHaveTextContent(
+        /DÉMO.*données fictives uniquement/,
+      );
+    },
+  );
+
+  it('n’affiche aucun bandeau en production', async () => {
+    mockApi({ 'GET /auth/session': { body: { authenticated: false, environment: 'prod' } } });
+    renderAt('/connexion');
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeVisible();
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+});

@@ -1295,3 +1295,13 @@ details summary {
     break-inside: avoid;
   }
 }
+
+/* Bandeau d'environnement (phase 9) : visible sur toutes les pages hors production. */
+.environment-banner {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: #7a2e00;
+  color: #ffffff;
+  text-align: center;
+  font-size: 0.95rem;
+}

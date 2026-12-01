@@ -50,12 +50,13 @@ export const authRoutes: FastifyPluginCallbackZod<{ services: AppServices }> = (
     async (request, reply) => {
       void reply.header('cache-control', 'no-store');
       const session = request.auth?.session;
-      if (!session) return { authenticated: false as const };
+      if (!session) return { authenticated: false as const, environment: config.APP_ENVIRONMENT };
       const { user } = session;
       const principal = session.stage === 'ACTIVE' ? await loadPrincipal(prisma, user) : null;
       const entityCount = await prisma.userEntityAccess.count({ where: { userId: user.id } });
       return {
         authenticated: true as const,
+        environment: config.APP_ENVIRONMENT,
         stage: session.stage,
         csrfToken: session.csrfToken,
         expiresAt: session.expiresAt.toISOString(),
