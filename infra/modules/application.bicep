@@ -67,8 +67,16 @@ var settings = {
   WEBSITE_RUN_FROM_PACKAGE: '1'
 }
 
+// Environnement dev seulement (données fictives) : mot de passe des comptes de démonstration,
+// lu par prisma/seed-demo.ts quand la base dev est (re)chargée au démarrage.
+var devSettings = appEnvironment == 'dev'
+  ? { SEED_DEMO_PASSWORD: '@Microsoft.KeyVault(SecretUri=${keyVaultUri}secrets/seed-demo-password/)' }
+  : {}
+
 // Les boucles ne sont permises qu'à la racine d'une variable : liste construite à part.
-var appSettingList = [for setting in items(settings): { name: setting.key, value: setting.value }]
+var appSettingList = [
+  for setting in items(union(settings, devSettings)): { name: setting.key, value: setting.value }
+]
 
 var ipRules = [for (range, index) in allowedIpRanges: {
   name: 'autorise-${index}'

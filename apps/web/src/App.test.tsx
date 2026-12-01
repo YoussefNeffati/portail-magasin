@@ -138,6 +138,13 @@ describe('bandeau d’environnement', () => {
     },
   );
 
+  it('affiche la version livrée en pied de page, une fois connecté', async () => {
+    const session = activeSession();
+    mockApi({ 'GET /auth/session': { body: { ...session.body, version: 'abc12345' } } });
+    renderAt('/');
+    expect(await screen.findByText('Version abc12345')).toBeVisible();
+  });
+
   it('n’affiche aucun bandeau en production', async () => {
     mockApi({ 'GET /auth/session': { body: { authenticated: false, environment: 'prod' } } });
     renderAt('/connexion');

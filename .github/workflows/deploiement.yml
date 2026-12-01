@@ -2,9 +2,11 @@ name: Déploiement
 
 # Chaîne de déploiement (docs/exploitation/deploiement.md, ADR 0003) :
 # - un seul artefact construit par version, promu tel quel de dev à prod ;
-# - dev : automatique à chaque fusion sur main, une fois la CI verte ;
-# - recette puis prod : approbation d'une personne désignée (environnements GitHub protégés),
-#   tracée dans l'historique des déploiements ;
+# - dev : automatique à chaque fusion sur main, une fois la CI verte (une PR peut aussi y être
+#   déployée avant fusion : apercu.yml) ;
+# - prod : approbation d'une personne désignée (environnement GitHub protégé), tracée dans
+#   l'historique des déploiements ;
+# - recette : facultative (lancement manuel, case « recette ») si la DSI l'exige ;
 # - connexion à Azure par fédération OIDC : aucun secret stocké dans GitHub. Les identifiants
 #   (client, locataire, abonnement) sont des variables d'environnement GitHub, pas des secrets.
 
@@ -14,6 +16,15 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      reinitialiser_dev:
+        description: Recréer la base dev et recharger les données de démonstration (fictives)
+        type: boolean
+        default: false
+      recette:
+        description: Passer par la recette (facultative) avant la prod
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -58,13 +69,15 @@ jobs:
     with:
       environment: dev
       artifact: portail-${{ github.event.workflow_run.head_sha || github.sha }}
+      reset_demo: ${{ github.event_name == 'workflow_dispatch' && inputs.reinitialiser_dev }}
     permissions:
       contents: read
       id-token: write
 
   recette:
-    name: Déploiement recette (approbation)
+    name: Déploiement recette (facultatif, approbation)
     needs: dev
+    if: github.event_name == 'workflow_dispatch' && inputs.recette
     uses: ./.github/workflows/deployer-environnement.yml
     with:
       environment: recette
@@ -75,7 +88,11 @@ jobs:
 
   prod:
     name: Déploiement prod (approbation)
-    needs: recette
+    needs: [dev, recette]
+    # Après dev ; après la recette seulement si elle a été demandée.
+    if: >-
+      !cancelled() && needs.dev.result == 'success' &&
+      (needs.recette.result == 'success' || needs.recette.result == 'skipped')
     uses: ./.github/workflows/deployer-environnement.yml
     with:
       environment: prod

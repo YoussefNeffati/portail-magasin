@@ -101,6 +101,7 @@ export function AppLayout() {
       </main>
       <footer className="app-footer">
         <p>Application interne au réseau de magasins.</p>
+        {session?.version && <p>Version {session.version}</p>}
       </footer>
     </>
   );

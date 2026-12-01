@@ -9,10 +9,11 @@
       information des salariés et, si requise, consultation du CSE (E5).
 - [ ] Revue de sécurité `docs/securite/revue-2026-12.md` : aucun constat critique ou élevé ouvert. Le constat
       ANTIVIRUS (F3) doit être levé, car un antivirus réel est branché avant toute pièce jointe réelle.
-- [ ] Environnement de recette Azure (phase 9) :
-  - restauration chronométrée ;
+- [ ] Essais sur Azure, en recette si elle existe, sinon **sur la production avant la première donnée réelle**
+      (F14) :
+  - restauration chronométrée (base `*_restore`) ;
   - alerte de test reçue ;
-  - test de charge k6 passé (`docs/exploitation/`).
+  - test de charge k6 passé (`docs/exploitation/`), données de test supprimées ensuite.
 - [ ] Contacts du runbook complétés ; astreinte désignée pour la durée du pilote.
 - [ ] Comptes prêts. `apps/api/scripts/pilote-verifier.ts <gescodes>` doit répondre « Prêt pour le pilote. »
 

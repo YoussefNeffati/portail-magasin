@@ -44,6 +44,11 @@ ensure_secret() {
 }
 ensure_secret auth-secret-key "$(openssl rand -base64 32)"
 ensure_secret metrics-token "$(openssl rand -hex 32)"
+# Dev seulement : mot de passe des comptes de démonstration (fictifs), lu dans Key Vault par
+# les personnes habilitées (az keyvault secret show … --name seed-demo-password).
+if [ "${ENV}" = "dev" ]; then
+  ensure_secret seed-demo-password "$(openssl rand -base64 24)"
+fi
 
 echo "== 3. Rôle PostgreSQL de l'identité managée"
 # Jeton de l'administrateur Entra ID connecté (az login), jamais écrit sur disque.

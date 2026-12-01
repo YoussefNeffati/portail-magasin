@@ -53,6 +53,8 @@ describeDb('authentification (intégration)', () => {
       expect(session.json()).toMatchObject({
         authenticated: true,
         environment: 'local',
+        // Version livrée (commit) : servie aux seules personnes connectées, « local » hors build.
+        version: 'local',
         stage: 'ACTIVE',
         user: { login: email },
       });

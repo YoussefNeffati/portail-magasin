@@ -8,7 +8,7 @@
 ## Contexte
 
 Le portail est hébergé sur Azure (App Service, PostgreSQL flexible, Blob Storage, Key Vault, Application Insights).
-Il faut trois environnements (`dev`, `recette`, `prod`) reproductibles depuis zéro. Aucun secret ne doit se trouver
+Il fallait trois environnements (`dev`, `recette`, `prod`) reproductibles depuis zéro ; la recette est devenue facultative (voir « Révision : dev puis prod »). Aucun secret ne doit se trouver
 dans le dépôt, dans les paramètres de l'application ni dans les journaux. Le code reste portable : seuls `infra/`
 et `apps/api/src/adapters/` connaissent Azure.
 
@@ -89,3 +89,23 @@ suivante). Le retour arrière par échange inverse reste ainsi toujours possible
   nommage (`docs/06`, F13).
 - Le paquet de l'application embarque la ligne de commande Prisma, nécessaire aux migrations au démarrage :
   environ 140 Mo une fois compressé.
+
+## Révision : dev puis prod (décembre 2026)
+
+Pour un processus d'évolution simple, la chaîne courante n'a plus que deux environnements :
+
+- **dev** : données fictives, déployé à chaque fusion et, avant fusion, pour l'aperçu d'une PR (étiquette
+  `apercu-dev`). Sa base est rechargée automatiquement quand elle diverge de la version déployée ;
+- **prod** : après approbation, par l'emplacement de préproduction (migrations, contrôle de santé, échange). Cet
+  emplacement couvre l'essentiel du rôle de répétition de la recette, et le retour arrière reste un échange.
+
+La **recette** reste possible sans changer l'infrastructure (`infra/env/recette.bicepparam` est conservé) : elle
+n'est déployée que sur demande (lancement manuel). À confirmer avec la DSI (F14) : si sa politique impose une
+recette, elle redevient une étape systématique.
+
+Conséquences :
+
+- une seule approbation (prod) au lieu de deux, et un environnement de moins à financer et superviser ;
+- les essais prévus « en recette » (restauration, alerte, charge) se font, à défaut, sur la production avant la
+  première donnée réelle ;
+- dev peut être effacé à tout moment : on n'y garde rien d'utile.

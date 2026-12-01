@@ -17,6 +17,7 @@ import { AppError } from '../errors.js';
 import { clearSessionCookie, setSessionCookie } from '../policy/access.js';
 import { loadPrincipal } from '../policy/context.js';
 import { isMfaRequired } from './auth-service.js';
+import { APP_VERSION } from '../version.js';
 import type { SessionClient } from './sessions.js';
 
 const PENDING_STAGES = ['MFA_REQUIRED', 'MFA_ENROLLMENT_REQUIRED', 'ACTIVE'] as const;
@@ -57,6 +58,7 @@ export const authRoutes: FastifyPluginCallbackZod<{ services: AppServices }> = (
       return {
         authenticated: true as const,
         environment: config.APP_ENVIRONMENT,
+        version: APP_VERSION,
         stage: session.stage,
         csrfToken: session.csrfToken,
         expiresAt: session.expiresAt.toISOString(),

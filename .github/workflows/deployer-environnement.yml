@@ -14,6 +14,10 @@ on:
       artifact:
         type: string
         required: true
+      # Dev seulement : recrée la base et recharge les données de démonstration (fictives).
+      reset_demo:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +28,10 @@ jobs:
     name: ${{ inputs.environment }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Un seul déploiement à la fois par environnement (fusion sur main et aperçus de PR).
+    concurrency:
+      group: environnement-${{ inputs.environment }}
+      cancel-in-progress: false
     environment:
       name: ${{ inputs.environment }}
       url: ${{ vars.PORTAIL_URL }}
@@ -40,6 +48,14 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # Réinitialisation demandée : lue au démarrage par scripts/demarrage.mjs (refusée hors dev).
+      - name: Demander la réinitialisation de la base dev
+        if: inputs.reset_demo && inputs.environment == 'dev'
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          SITE: ${{ vars.AZURE_WEBAPP_NAME }}
+        run: az webapp config appsettings set --resource-group "${RG}" --name "${SITE}" --settings DEMO_RESET_ON_START=true --output none
 
       # Avec un emplacement de préproduction : déploiement, migrations au démarrage, contrôle de
       # santé, puis échange. Sans emplacement (dev) : déploiement direct et contrôle de santé.
@@ -60,6 +76,17 @@ jobs:
         run: ./infra/scripts/verifier-sante.sh "${PORTAIL_URL#https://}"
         env:
           PORTAIL_URL: ${{ vars.PORTAIL_URL }}
+
+      # Toujours retirée, même en cas d'échec : sinon chaque redémarrage effacerait la base dev.
+      - name: Retirer la demande de réinitialisation
+        if: always() && inputs.reset_demo && inputs.environment == 'dev'
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          SITE: ${{ vars.AZURE_WEBAPP_NAME }}
+          PORTAIL_URL: ${{ vars.PORTAIL_URL }}
+        run: |
+          az webapp config appsettings delete --resource-group "${RG}" --name "${SITE}" --setting-names DEMO_RESET_ON_START --output none
+          ./infra/scripts/verifier-sante.sh "${PORTAIL_URL#https://}"
 
       - name: Trace du déploiement
         run: |
