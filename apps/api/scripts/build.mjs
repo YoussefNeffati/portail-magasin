@@ -8,9 +8,10 @@ const external = Object.keys(pkg.dependencies ?? {}).filter(
   (name) => !name.startsWith('@portail/'),
 );
 
+// Serveur et commande d'initialisation (premier administrateur), livrés dans le même artefact.
 await build({
-  entryPoints: ['src/server.ts'],
-  outfile: 'dist/server.js',
+  entryPoints: { server: 'src/server.ts', initialiser: 'src/cli/initialiser.ts' },
+  outdir: 'dist',
   bundle: true,
   platform: 'node',
   format: 'esm',

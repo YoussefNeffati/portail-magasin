@@ -13,7 +13,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
-    "seed:demo": "tsx --env-file-if-exists=../../.env prisma/seed-demo.ts"
+    "seed:demo": "tsx --env-file-if-exists=../../.env prisma/seed-demo.ts",
+    "initialiser": "tsx --env-file-if-exists=../../.env src/cli/initialiser.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.7",

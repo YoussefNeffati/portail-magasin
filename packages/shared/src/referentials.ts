@@ -280,7 +280,14 @@ export const equipmentListQuerySchema = z.object({
 
 // ─── Import / export ────────────────────────────────────────────────────────────────────────────
 
-export const IMPORT_KINDS = ['stores', 'people', 'providers', 'equipment', 'safe-funds'] as const;
+export const IMPORT_KINDS = [
+  'stores',
+  'people',
+  'providers',
+  'equipment',
+  'safe-funds',
+  'users',
+] as const;
 export const importKindSchema = z.enum(IMPORT_KINDS);
 export type ImportKindKey = z.infer<typeof importKindSchema>;
 export const IMPORT_KIND_LABELS: Readonly<Record<ImportKindKey, string>> = {
@@ -289,6 +296,7 @@ export const IMPORT_KIND_LABELS: Readonly<Record<ImportKindKey, string>> = {
   providers: 'Prestataires',
   equipment: 'Inventaire du matériel',
   'safe-funds': 'Fonds de coffre (montants de référence)',
+  users: 'Comptes utilisateurs',
 };
 
 export const importRowSchema = z.object({
@@ -315,6 +323,8 @@ export type ImportPreview = z.infer<typeof importPreviewSchema>;
 export const importResultSchema = z.object({
   created: z.number().int(),
   updated: z.number().int(),
+  /** Suites à donner après l'import (liens d'activation non envoyés, codes magasin à générer). */
+  notices: z.array(z.string()).optional(),
 });
 
 export const XLSX_CONTENT_TYPE =

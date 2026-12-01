@@ -84,6 +84,8 @@ export interface SheetOptions {
    * l'import, dont l'en-tête doit rester en ligne 1.
    */
   band?: boolean;
+  /** Feuille de référence (aide, légende) : non comptée dans les lignes de données. */
+  reference?: boolean;
 }
 
 /** Classeur du portail : la mise en forme commune est appliquée à chaque feuille. */
@@ -165,7 +167,7 @@ export class ExportWorkbook {
       to: { row: firstRow, column: Math.max(1, columns.length) },
     };
     sheet.views = [{ state: 'frozen', ySplit: firstRow }];
-    this.listSheets.push({ sheet, headerRow: firstRow });
+    if (!options.reference) this.listSheets.push({ sheet, headerRow: firstRow });
     return sheet;
   }
 

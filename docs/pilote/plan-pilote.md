@@ -20,9 +20,11 @@
 
 1. **Référentiels** : vérifier ou importer les magasins pilotes, leur MR, leur DR et leur RRH (« Référentiels »,
    puis « Import »).
-2. **Comptes du siège et MR/DR** : « Comptes », puis « Nouveau compte ». L'activation se fait par lien, la double
-   authentification à la première connexion.
-3. **Comptes magasin** : « Comptes », puis « Nouveau compte », type « compte magasin ».
+2. **Comptes du siège et MR/DR** : « Comptes », puis « Nouveau compte », ou en nombre avec « Importer des
+   comptes » (modèle vierge, prévisualisation ligne par ligne ; voir `docs/exploitation/deploiement.md`).
+   L'activation se fait par lien, la double authentification à la première connexion.
+3. **Comptes magasin** : « Comptes », puis « Nouveau compte », type « compte magasin ». Un compte magasin importé
+   est créé sans code utilisable : générer son code avec « Générer un nouveau code ».
    - Le **code s'affiche une seule fois**. Il est remis au directeur en main propre ou par téléphone après
      vérification d'identité, **jamais** par mail ni dans un fichier.
    - Tracer la remise : date et personne, sans le code.

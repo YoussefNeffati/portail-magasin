@@ -98,6 +98,11 @@ L'administrateur et le compte DRH créent et désactivent les comptes. La DRH re
 `users.manage.limited` : créer, désactiver, renouveler un code magasin, débloquer un compte magasin ; **pas** de
 création de compte administrateur ou direction, pas de modification des droits. Toute action est tracée.
 
+L'**import de comptes** (fichier Excel) est réservé à `users.manage` (administrateur) : il applique les mêmes règles
+que la création unitaire (entités accordées à l'importateur, magasins de son périmètre, un MR ou DR relié à sa
+fiche d'organigramme de la même entité). Le **premier administrateur** d'un environnement vide est créé par la
+commande d'initialisation (`docs/exploitation/deploiement.md`), refusée dès qu'un administrateur est actif.
+
 ## Mode « consultation d'un magasin »
 
 Un profil d'accès réservé peut choisir un magasin pour voir le portail « comme le magasin ». C'est de la lecture

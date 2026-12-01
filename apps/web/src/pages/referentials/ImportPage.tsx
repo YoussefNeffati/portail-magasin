@@ -9,6 +9,7 @@ import {
   type Permission,
 } from '@portail/shared';
 import { useState, type SubmitEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import { api, errorMessage } from '../../api/client';
 import { useAuth } from '../../auth/auth-context';
 import { Alert } from '../../components/Alert';
@@ -20,6 +21,7 @@ const PERMISSION_OF: Readonly<Record<ImportKindKey, Permission>> = {
   providers: 'presta.edit',
   equipment: 'inv.edit',
   'safe-funds': 'finance.safefund.edit',
+  users: 'users.manage',
 };
 
 /**
@@ -29,17 +31,23 @@ const PERMISSION_OF: Readonly<Record<ImportKindKey, Permission>> = {
 export function ImportPage() {
   const { hasPermission } = useAuth();
   const kinds = IMPORT_KINDS.filter((kind) => hasPermission(PERMISSION_OF[kind]));
-  const [kind, setKind] = useState<ImportKindKey>(kinds[0] ?? 'stores');
+  // « ?type=users » : ouvert depuis l'écran « Comptes ».
+  const [searchParams] = useSearchParams();
+  const requested = kinds.find((value) => value === searchParams.get('type'));
+  const [kind, setKind] = useState<ImportKindKey>(requested ?? kinds[0] ?? 'stores');
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState<ImportPreview>();
   const [onlyErrors, setOnlyErrors] = useState(true);
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string }>();
+  // Suites à donner après l'import (liens d'activation non envoyés, codes magasin à générer).
+  const [notices, setNotices] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   async function analyze(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!file) return;
     setMessage(undefined);
+    setNotices([]);
     setPreview(undefined);
     setBusy(true);
     try {
@@ -73,6 +81,7 @@ export function ImportPage() {
         tone: 'success',
         text: `Import terminé : ${String(result.created)} création(s), ${String(result.updated)} mise(s) à jour.`,
       });
+      setNotices(result.notices ?? []);
       setPreview({ ...preview, status: 'APPLIED' });
     } catch (caught) {
       setMessage({ tone: 'error', text: errorMessage(caught) });
@@ -132,6 +141,11 @@ export function ImportPage() {
       </form>
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      {notices.map((text) => (
+        <Alert key={text} tone="info">
+          {text}
+        </Alert>
+      ))}
 
       {preview && (
         <div className="card form" aria-live="polite">
