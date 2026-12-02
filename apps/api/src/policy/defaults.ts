@@ -88,11 +88,12 @@ export const DEFAULT_SPACES: Readonly<Partial<Record<Role, readonly Space[]>>> =
 export const SPACE_LIMITED_ROLES: readonly Role[] = [...HQ, 'HQ_CONSULT'];
 
 /**
- * Profils limités à une seule entité (docs/03, règle 11 ; hypothèse prudente pour HQ_CONSULT, B7).
+ * Profils limités à une seule entité (docs/03, règle 11). Le siège en consultation peut voir les
+ * deux entités (B7, tranchée en décembre 2026).
  * Les autres profils (administrateur, direction, siège par service) peuvent accéder aux deux
  * entités ; dès qu'un compte en a plus d'une, la double authentification est obligatoire.
  */
-export const SINGLE_ENTITY_ROLES: readonly Role[] = ['STORE', 'MRDR', 'HQ_CONSULT'];
+export const SINGLE_ENTITY_ROLES: readonly Role[] = ['STORE', 'MRDR'];
 
 /** Rôles qu'un détenteur de users.manage.limited (compte DRH) ne peut ni créer ni modifier. */
 export const PROTECTED_ROLES: readonly Role[] = ['ADMIN', 'DIRECTION'];

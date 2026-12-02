@@ -80,7 +80,7 @@ export const userImportSpec: ImportSpec<UserRowData> = {
     {
       header: USER_COLUMNS.entities,
       example: 'ENT-A',
-      rule: 'Personne : codes des entités séparés par « ; ». Une seule pour MR / DR et Consultation.',
+      rule: 'Personne : codes des entités séparés par « ; ». Une seule pour MR / DR.',
     },
     {
       header: USER_COLUMNS.person,

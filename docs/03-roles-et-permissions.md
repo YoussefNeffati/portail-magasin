@@ -84,7 +84,7 @@ défaut fournies par migration. Le profil `admin` ne peut pas perdre le droit `a
    le périmètre magasin. Test : un utilisateur limité à l'entité A ne voit aucune donnée de l'entité B, y compris
    dans les statistiques, la recherche, les exports, les notifications et les listes déroulantes.
 10. **Profils transverses** : administrateur, direction, DRH et services du siège technique, informatique, juridique et
-    finance ont accès aux deux entités. Le profil siège en consultation est à confirmer (B5). Comme un compte
+    finance ont accès aux deux entités. Le profil siège en consultation peut avoir une ou les deux entités (B7). Comme un compte
     transverse expose les deux entités, la double authentification y était obligatoire ; décision de la DSI
     (décembre 2026) : elle est proposée et non imposée (réglage `MFA_REQUIRED_MULTI_ENTITY` pour la réimposer).
 11. **MR et DR** appartiennent à une seule entité ; un compte magasin appartient à l'entité de son magasin. Le serveur
