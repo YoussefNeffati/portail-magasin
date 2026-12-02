@@ -32,6 +32,7 @@ import { ContentService } from './contents.js';
 import { DocumentService, MAX_DOCUMENT_BYTES } from './documents.js';
 import { MeService, NOTIFICATION_PREFERENCE_KEY } from './me.js';
 import { PrintableService } from './printables.js';
+import { createContentStructure } from './structure.js';
 
 const AUTH = { authenticated: true } as const;
 const idParams = z.object({ id: z.uuid() });
@@ -102,6 +103,17 @@ export const contentRoutes: FastifyPluginCallbackZod<{ services: AppServices }> 
       schema: { body: contentInputSchema, response: { 200: contentDetailSchema } },
     },
     async (request) => contents.save(requirePrincipal(request), request.body, request),
+  );
+
+  app.post(
+    '/contents/structure',
+    {
+      config: { access: { permission: 'admin' } },
+      schema: {
+        response: { 200: z.object({ created: z.number().int(), existing: z.number().int() }) },
+      },
+    },
+    async (request) => createContentStructure(services, requirePrincipal(request), request),
   );
 
   app.get(

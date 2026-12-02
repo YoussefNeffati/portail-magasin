@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -142,6 +142,48 @@ describe('contenus', () => {
       },
       { timeout: 2000 },
     );
+  });
+
+  it('onglet « Procédures » d’un espace : l’espace de l’adresse prime sur le filtre retenu', async () => {
+    const { calls } = mockApi({
+      ...COMMON,
+      'GET /auth/session': activeSession({ permissions: ['legal.declare'] }),
+      'GET /me/preferences/contents.filters': { body: { value: { space: 'HR', kind: '' } } },
+      'GET /contents': { body: { items: [summary({ space: 'LEGAL', title: 'Sinistres' })] } },
+    });
+    renderAt('/contenus?espace=LEGAL');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Procédures et fiches – Juridique/ }),
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(
+        calls.some((call) => call.path === '/contents' && call.search === '?space=LEGAL'),
+      ).toBe(true);
+    });
+    const tabs = screen.getByRole('navigation', { name: 'Juridique' });
+    expect(within(tabs).getByRole('link', { name: 'Procédures' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    // Le bouton d'arborescence est réservé à l'administrateur.
+    expect(screen.queryByRole('button', { name: 'Créer l’arborescence' })).toBeNull();
+  });
+
+  it('administrateur : crée l’arborescence des contenus puis recharge la liste', async () => {
+    const user = userEvent.setup();
+    const { calls } = mockApi({
+      ...COMMON,
+      'GET /auth/session': activeSession({ permissions: ['admin', 'content.edit'] }),
+      'GET /me/preferences/contents.filters': { body: { value: { space: '', kind: '' } } },
+      'GET /contents': { body: { items: [] } },
+      'POST /contents/structure': { body: { created: 21, existing: 0 } },
+    });
+    renderAt('/contenus');
+    await user.click(await screen.findByRole('button', { name: 'Créer l’arborescence' }));
+    expect(await screen.findByText(/21 page\(s\) créée\(s\)/)).toBeVisible();
+    await waitFor(() => {
+      expect(calls.filter((call) => call.path === '/contents').length).toBeGreaterThan(1);
+    });
   });
 });
 

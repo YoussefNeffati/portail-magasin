@@ -14,7 +14,7 @@ import {
   type ContentStatus,
 } from '@portail/shared';
 import { useState, type SubmitEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { api } from '../../api/client';
 import { useApi } from '../../api/useApi';
@@ -29,6 +29,7 @@ import { useRecordRecent } from '../home/recent';
 import { useAction } from '../interventions/useAction';
 
 const listSchema = z.object({ items: z.array(contentSummarySchema) });
+const structureSchema = z.object({ created: z.number(), existing: z.number() });
 const versionsSchema = z.object({ items: z.array(contentVersionSchema) });
 const versionBodySchema = z.object({ version: z.number(), title: z.string(), body: z.string() });
 const filtersSchema = z.object({
@@ -49,31 +50,67 @@ export function ContentsPage() {
     filtersSchema,
   );
   const [sort, setSort] = useState<SortState<Column>>({ key: 'title', order: 'asc' });
+  // « Procédures » d'un espace (onglet de l'espace) : `?espace=HR` prime sur le filtre retenu.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const fromUrl = contentSpaceSchema.safeParse(searchParams.get('espace'));
+  const space = fromUrl.success ? fromUrl.data : filters.space;
+  const [structureResult, setStructureResult] = useState<string>();
   const params = new URLSearchParams();
-  if (filters.space) params.set('space', filters.space);
+  if (space) params.set('space', space);
   if (filters.kind) params.set('kind', filters.kind);
-  const { data, error } = useApi(`/contents?${params.toString()}`, listSchema);
+  const { data, error, reload } = useApi(`/contents?${params.toString()}`, listSchema);
+  const structure = useAction(reload);
   const rows = sortRows(data?.items ?? [], sort, (row, key) =>
     key === 'space' ? CONTENT_SPACE_LABELS[row.space] : key === 'kind' ? row.kind : row[key],
   );
   return (
     <section aria-labelledby="titre-contenus" className="page">
       <div className="page-header">
-        <h1 id="titre-contenus">Procédures et fiches</h1>
+        <h1 id="titre-contenus">
+          Procédures et fiches
+          {fromUrl.success &&
+            fromUrl.data !== 'GENERAL' &&
+            ` – ${CONTENT_SPACE_LABELS[fromUrl.data]}`}
+        </h1>
+        {hasPermission('admin') && (
+          <button
+            type="button"
+            className="button-secondary"
+            disabled={structure.busy}
+            onClick={() =>
+              void structure.run(async () => {
+                const result = await api('/contents/structure', {
+                  method: 'POST',
+                  schema: structureSchema,
+                });
+                setStructureResult(
+                  result.created === 0
+                    ? 'L’arborescence est complète : aucune page à créer.'
+                    : `${String(result.created)} page(s) créée(s) en attente de rédaction.`,
+                );
+              })
+            }
+          >
+            Créer l’arborescence
+          </button>
+        )}
         {hasPermission('content.edit') && (
           <Link className="button-primary button-link" to="/contenus/nouveau">
             Nouvelle page
           </Link>
         )}
       </div>
+      {structure.message && <Alert tone="error">{structure.message}</Alert>}
+      {structureResult && <Alert tone="success">{structureResult}</Alert>}
       <div className="filters card">
         <div className="field">
           <label htmlFor="contenus-espace">Espace</label>
           <select
             id="contenus-espace"
-            value={filters.space}
+            value={space}
             onChange={(event) => {
               setFilters({ ...filters, space: event.target.value as ContentSpace | '' });
+              if (fromUrl.success) setSearchParams({});
             }}
           >
             <option value="">Tous</option>

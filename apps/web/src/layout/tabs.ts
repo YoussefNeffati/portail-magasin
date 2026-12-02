@@ -6,12 +6,14 @@ import { spaceOf, type SpaceKey, type SpaceTab } from './spaces';
 export function useVisibleTabs(): (key: SpaceKey) => SpaceTab[] {
   const { hasPermission, session } = useAuth();
   const isStore = session?.user.kind === 'STORE_ACCOUNT';
-  return (key) =>
-    spaceOf(key).tabs.filter(
+  return (key) => {
+    const tabs = spaceOf(key).tabs.filter(
       (tab) =>
         (tab.permissions.length === 0 || hasPermission(...(tab.permissions as Permission[]))) &&
         (tab.store === undefined || tab.store === isStore),
     );
+    return tabs.some((tab) => !tab.secondary) ? tabs : [];
+  };
 }
 
 /** Chemin sans paramètres d'un onglet. */

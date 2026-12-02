@@ -9,7 +9,7 @@ import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { AppError } from '../errors.js';
 import type { Banner, Prisma } from '../generated/prisma/client.js';
-import { canEditContent } from '../policy/contents.js';
+import { canEditContent, readableContentFilter } from '../policy/contents.js';
 import { storeScope, type Principal } from '../policy/policy.js';
 import { actorOf } from '../policy/principal.js';
 import type { AppServices } from '../services.js';
@@ -74,7 +74,7 @@ export class ContentService {
     const banners = await visibleBanners(this.services, principal);
     const rows = await this.services.prisma.contentPage.findMany({
       where: {
-        ...bannerFilter(banners),
+        AND: [bannerFilter(banners), readableContentFilter(principal)],
         ...(filters.space ? { space: filters.space } : {}),
         ...(filters.kind ? { kind: filters.kind } : {}),
       },
@@ -87,7 +87,7 @@ export class ContentService {
   async get(principal: Principal, space: ContentSpace, slug: string): Promise<ContentDetail> {
     const banners = await visibleBanners(this.services, principal);
     const row = await this.services.prisma.contentPage.findFirst({
-      where: { space, slug, ...bannerFilter(banners) },
+      where: { space, slug, AND: [bannerFilter(banners), readableContentFilter(principal)] },
     });
     if (!row) throw new AppError('NOT_FOUND', 'Contenu introuvable.');
     return { ...this.toSummary(row), body: row.body, canEdit: canEditContent(principal, space) };

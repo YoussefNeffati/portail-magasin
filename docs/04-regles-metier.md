@@ -89,6 +89,11 @@ Règles déduites du prototype. Quand une règle est marquée **(hypothèse)**, 
 - Formations : obligatoires (hygiène HACCP, sécurité à l'embauche, incendie, transpalette, gestes et postures,
   SST, vente d'alcool) et de développement (management, recrutement, tutorat, accueil client…).
 - Les contacts utiles s'affichent **selon l'enseigne** du magasin.
+- **Arborescence des contenus** (prototype, version 6) : l'administrateur crée en un clic les pages attendues de
+  chaque espace (process RH, développement des Hommes, fiches juridiques, livrets technique et informatique, guide
+  des procédures des flux). Seuls les **titres** sont créés, sans texte, « en attente de validation » ; une page
+  existante n'est jamais modifiée. Une page **sans texte** n'est visible que par le service qui la rédige ; elle
+  apparaît pour tous dès qu'elle est rédigée. Chaque espace a un onglet « Procédures » qui liste ses contenus.
 
 ## Statistiques et exports
 

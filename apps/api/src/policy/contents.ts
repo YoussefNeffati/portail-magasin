@@ -1,4 +1,4 @@
-import type { ContentSpace, DocumentType, Space } from '@portail/shared';
+import { CONTENT_SPACES, type ContentSpace, type DocumentType, type Space } from '@portail/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { SPACE_LIMITED_ROLES } from './defaults.js';
 import { can, storeScope, type Principal } from './policy.js';
@@ -11,6 +11,15 @@ export function canEditContent(principal: Principal, space: ContentSpace): boole
   if (space === 'GENERAL')
     return can(principal, 'content.edit') && !SPACE_LIMITED_ROLES.includes(principal.role);
   return can(principal, 'content.edit', { space });
+}
+
+/**
+ * Pages lisibles : une page sans texte (brouillon de l'arborescence, à rédiger) n'est montrée
+ * qu'aux personnes qui peuvent l'éditer ; les autres pages restent visibles par tous.
+ */
+export function readableContentFilter(principal: Principal): Prisma.ContentPageWhereInput {
+  const editable = CONTENT_SPACES.filter((space) => canEditContent(principal, space));
+  return { OR: [{ body: { not: '' } }, { space: { in: editable } }] };
 }
 
 /** Espace propriétaire de chaque type de document (hypothèse E4, à confirmer). */
