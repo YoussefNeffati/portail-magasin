@@ -65,9 +65,11 @@ describe('infrastructure en code', () => {
     );
   });
 
-  it('production : réseau privé, antivirus réel exigé, sauvegardes ; domaine vide ou valide', () => {
+  it('production : antivirus réel exigé, sauvegardes ; domaine vide ou valide', () => {
     const prod = params('prod.bicepparam');
-    expect(prod.get('privateNetwork')).toBe('true');
+    // Réseau privé facultatif (F16). Sans lui, les protections ci-dessous restent : aucune
+    // authentification par mot de passe ni clé partagée, base fermée hors services Azure.
+    expect(['true', 'false']).toContain(prod.get('privateNetwork'));
     expect(prod.get('allowSimulatedMalwareScanner')).toBe('false');
     expect(prod.get('geoRedundantBackup')).toBe('true');
     expect(Number(prod.get('backupRetentionDays'))).toBeGreaterThanOrEqual(30);
@@ -85,6 +87,16 @@ describe('infrastructure en code', () => {
     // Haute disponibilité de la base : jamais en Burstable.
     if (values.get('highAvailability') === 'true')
       expect(values.get('postgresTier'), file).not.toBe("'Burstable'");
+  });
+
+  it('sans réseau privé : base limitée aux services Azure, stockage et coffre en Entra ID seul', () => {
+    const postgres = read('modules/postgres.bicep');
+    expect(postgres).toMatch(
+      /firewallRules[\s\S]*if \(!privateAccess\)[\s\S]*startIpAddress: '0\.0\.0\.0', endIpAddress: '0\.0\.0\.0'/,
+    );
+    expect(postgres).not.toMatch(/endIpAddress: '255/);
+    expect(read('modules/coffre.bicep')).toMatch(/enableRbacAuthorization: true/);
+    expect(read('modules/stockage.bicep')).toMatch(/allowSharedKeyAccess: false/);
   });
 
   it('antivirus réel partout : Defender for Storage, verdict lu dans le seul conteneur d’analyse', () => {

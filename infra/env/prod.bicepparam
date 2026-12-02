@@ -1,5 +1,5 @@
 // Production, profil « au plus juste » pour environ 120 utilisateurs (décembre 2026, environ 80 € par
-// mois) : réseau privé, sauvegardes 35 jours géo-redondantes, antivirus réel (Defender for Storage,
+// mois) : sauvegardes 35 jours géo-redondantes, antivirus réel (Defender for Storage,
 // F3 : allowSimulatedMalwareScanner reste à false). Sans emplacement de préproduction ni haute
 // disponibilité : une mise en production coupe le portail environ une minute (hors heures
 // d'ouverture). Pour grandir, changer ces lignes et relancer deployer.sh, sans migration de données
@@ -35,7 +35,11 @@ param postgresAdminObjectId = '00000000-0000-0000-0000-000000000000'
 param postgresAdminName = 'a-fournir'
 param storageSku = 'Standard_ZRS'
 
-param privateNetwork = true
+// Sans réseau privé (décision du porteur du projet, décembre 2026, F16 à valider par la DSI et le DPO) :
+// base joignable par les seuls services Azure, stockage et coffre en authentification Entra seule,
+// aucun mot de passe ni clé partagée. true réactive le réseau virtuel et les points de terminaison
+// privés, sans changement de code (relancer deployer.sh).
+param privateNetwork = false
 param vnetAddressPrefix = '10.40.0.0/24'
 
 param alertEmails = ['exploitation@example.test']

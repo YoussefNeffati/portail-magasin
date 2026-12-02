@@ -128,7 +128,7 @@ seule fois, si `SEED_DEMO_PASSWORD` est vide, le mot de passe commun des comptes
 ## Déploiement sur Azure
 
 - Infrastructure en code (Bicep) dans `infra/` : environnements `dev` et `prod` (`recette` facultative), identité managée,
-  secrets en Key Vault, réseau privé en production (`docs/adr/0003-deploiement-azure.md`).
+  secrets en Key Vault, réseau privé activable en production (`privateNetwork`, F16 ; `docs/adr/0003-deploiement-azure.md`).
 - Première mise en service en une journée, pas à pas : `docs/exploitation/jour-j.md` (`preparer.sh`,
   `deployer.sh`, `configurer-messagerie.sh`, `configurer-github.sh` dans `infra/scripts/`).
 - Antivirus des pièces jointes : Microsoft Defender for Storage (activé par l'infrastructure).
