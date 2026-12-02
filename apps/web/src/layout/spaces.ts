@@ -41,6 +41,12 @@ function interventionTabs(service: InterventionService): SpaceTab[] {
       label: 'Demande d’intervention',
       permissions: ['di.create'],
     },
+    {
+      to: `/interventions/panne-bloquante?service=${service}`,
+      label: 'Panne bloquante',
+      permissions: ['di.create'],
+      alert: true,
+    },
     { to: `/interventions?service=${service}`, label: 'Suivi des demandes', permissions: DI_VIEW },
     { to: '/interventions/analyses', label: 'Analyses', permissions: ['stats'] },
   ];

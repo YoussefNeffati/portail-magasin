@@ -12,7 +12,9 @@ Règles déduites du prototype. Quand une règle est marquée **(hypothèse)**, 
 - **Types de panne (Informatique)** : Caisse / encaissement ; Imprimante / étiqueteuse ; Réseau / Wi-Fi ;
   Poste / PC ; Téléphonie ; Accès / mot de passe ; Logiciel ; Autre.
 - **Urgences** : Bloquant (sécurité des personnes, magasin qui ne peut pas ouvrir, perte de froid) ; Très urgent ;
-  Urgent ; Standard ; Commande matériel. Une panne **bloquante** déclenche un circuit à part (alerte immédiate).
+  Urgent ; Standard ; Commande matériel. Une panne **bloquante** déclenche un circuit à part (alerte immédiate) :
+  page dédiée « Panne bloquante » (marche à suivre, formulaire court, 3 photos au plus), alerte par notification et
+  mail au service concerné **et au MR du magasin** (prototype, version 6). Horaires et prestataire attitré : voir docs/06 (panne bloquante).
 - **Numéro** : `AA` + code enseigne + gescode + séquence globale. Exemple fictif : `26` + `FP` + `0001` + `70001`.
   La séquence est incrémentée **en transaction**.
 - **Statuts (stades)** : Nouvelle demande ; Acceptée ; À préciser ; Refusée ; Intervention demandée ;

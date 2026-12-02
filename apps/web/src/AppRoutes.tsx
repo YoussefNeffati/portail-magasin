@@ -268,6 +268,16 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="interventions/panne-bloquante"
+          element={
+            <RequireAuth>
+              <RequirePermission permissions={['di.create']}>
+                <InterventionCreatePage blocking />
+              </RequirePermission>
+            </RequireAuth>
+          }
+        />
+        <Route
           path="interventions/analyses"
           element={
             <RequireAuth>

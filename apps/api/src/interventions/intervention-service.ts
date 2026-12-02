@@ -303,8 +303,18 @@ export class InterventionService {
         tx,
       );
       const blocking = input.urgency === 'BLOCKING';
+      // Panne bloquante : le MR du magasin est alerté aussi (prototype, version 6), par son compte.
+      const regionalManagers =
+        blocking && store.regionalManagerId
+          ? (
+              await tx.user.findMany({
+                where: { personId: store.regionalManagerId, isActive: true, kind: 'PERSON' },
+                select: { id: true },
+              })
+            ).map((user) => user.id)
+          : [];
       await notifications.notify(
-        handlers,
+        [...handlers, ...regionalManagers],
         {
           type: blocking ? 'intervention.blocking' : 'intervention.new',
           title: blocking

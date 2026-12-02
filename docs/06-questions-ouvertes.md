@@ -70,6 +70,7 @@ Statuts : **À trancher** · **Hypothèse retenue** · **Tranché** (avec date e
 | C11 | Notifications des demandes : lesquelles par mail ? | **À trancher.** Hypothèse : notifications internes pour tous les événements utiles ; mail en plus seulement pour une panne bloquante et pour une relance échue. Préférences par profil à venir | Technique, direction | Phase 3 |
 | C12 | Graphiques de l'export Excel des analyses ? | **Hypothèse retenue** : l'export Excel reprend les colonnes de l'écran (selon le profil), avec couleurs par stade ; les graphiques sont dans le rapport PDF (la bibliothèque Excel utilisée ne produit pas de graphiques natifs) | Technique | Phase 3 |
 | C13 | Prestataire d'une demande « Juridique – Copropriété » ? | **À trancher.** Hypothèse : on choisit parmi les prestataires du service Technique (les prestataires n'ont que deux services, Technique et Informatique) | Juridique | Phase 3 |
+| C14 | Panne bloquante (prototype, version 6) : déclaration limitée aux week-ends, jours fériés et à la plage 18 h – 9 h en semaine ? Envoi direct au prestataire attitré du magasin ? | **À trancher.** Choix prudent : **aucune restriction d'horaire** (ne jamais empêcher de déclarer une urgence) ; alerte immédiate au service et au MR, le service missionne le prestataire. Un prestataire attitré par magasin et par type de panne demanderait un nouveau référentiel | Technique, direction | Panne bloquante |
 
 ## D · Flux financier
 
