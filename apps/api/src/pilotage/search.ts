@@ -2,6 +2,7 @@ import type { SearchGroup, SearchResult } from '@portail/shared';
 import type { FastifyRequest } from 'fastify';
 import { bannerFilter, visibleBanners } from '../contents/contents.js';
 import { DocumentService } from '../contents/documents.js';
+import { readableContentFilter } from '../policy/contents.js';
 import { discrepancyScope, financeAuditScope } from '../policy/finance.js';
 import { canReadSanctionDetail, sanctionDetailScope, sanctionStatusScope } from '../policy/hr.js';
 import { interventionScope, interventionView } from '../policy/interventions.js';
@@ -73,7 +74,9 @@ export class SearchService {
   private async contents(principal: Principal, q: string) {
     const banners = await visibleBanners(this.services, principal);
     const rows = await this.services.prisma.contentPage.findMany({
-      where: { AND: [bannerFilter(banners), { title: insensitive(q) }] },
+      where: {
+        AND: [bannerFilter(banners), readableContentFilter(principal), { title: insensitive(q) }],
+      },
       orderBy: { title: 'asc' },
       take: SEARCH_LIMIT,
     });

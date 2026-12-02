@@ -9,6 +9,7 @@ import {
   TEST_PASSWORD,
   TestClient,
 } from '../test/fixtures.js';
+import { CONTENT_STRUCTURE } from './structure.js';
 import { describeDb, MemoryMailbox, testApp, testPrisma } from '../test/helpers.js';
 
 const prisma = testPrisma();
@@ -167,6 +168,55 @@ describeDb('contenus, documents, formations, contacts (intégration)', () => {
     );
     expect(await names(shopMonop)).not.toContain('Contact Franprix fictif');
     expect(await names(shopMonop)).toContain('Support fictif');
+  });
+
+  it('arborescence des contenus : administrateur seul, idempotente, brouillons vides cachés aux lecteurs', async () => {
+    const create = (client: TestClient) =>
+      client.request({ method: 'POST', url: '/contents/structure' });
+    // Hors périmètre : un service du siège, un MR ou un magasin ne crée pas l'arborescence.
+    for (const client of [hr, mr, shopA]) expect((await create(client)).statusCode).toBe(403);
+
+    // Base de test partagée (autres fichiers en parallèle) : on compte, sans supposer l'état initial.
+    const first = await create(admin);
+    expect(first.statusCode).toBe(200);
+    const counts = first.json<{ created: number; existing: number }>();
+    expect(counts.created + counts.existing).toBe(CONTENT_STRUCTURE.length);
+    const again = (await create(admin)).json<{ created: number; existing: number }>();
+    expect(again).toEqual({ created: 0, existing: CONTENT_STRUCTURE.length });
+    expect(
+      await prisma.auditLog.count({ where: { action: 'content.structure', outcome: 'SUCCESS' } }),
+    ).toBeGreaterThanOrEqual(2);
+    // Une page de l'arborescence encore à rédiger (texte vide).
+    await prisma.contentPage.update({
+      where: { space_slug: { space: 'HR', slug: 'embauche' } },
+      data: { body: '' },
+    });
+
+    // Page vide : visible par l'espace qui la rédige, pas par les lecteurs ni par un autre service.
+    const titles = async (client: TestClient, space: string) =>
+      (await client.get(`/contents?space=${space}`))
+        .json<{ items: { slug: string; status: string }[] }>()
+        .items.map((item) => item.slug);
+    expect(await titles(hr, 'HR')).toContain('embauche');
+    expect(await titles(shopA, 'HR')).not.toContain('embauche');
+    expect(await titles(tech, 'HR')).not.toContain('embauche');
+    expect((await shopA.get('/contents/HR/embauche')).statusCode).toBe(404);
+    expect((await hr.get('/contents/HR/embauche')).json<ContentDetail>().status).toBe('PENDING');
+    const found = await shopA.get('/search?q=Embauche');
+    expect(JSON.stringify(found.json())).not.toContain('/contenus/HR/embauche');
+
+    // Une fois rédigée, la page est visible (bandeau « en attente de validation » tant que non validée).
+    await hr.request({
+      method: 'PUT',
+      url: '/contents',
+      payload: page({ slug: 'embauche', title: 'Embauche', order: 10, body: 'Texte fictif.' }),
+    });
+    expect((await shopA.get('/contents/HR/embauche')).statusCode).toBe(200);
+    // Une page déjà rédigée n'est jamais écrasée par l'arborescence.
+    await create(admin);
+    expect((await hr.get('/contents/HR/embauche')).json<ContentDetail>().body).toBe(
+      'Texte fictif.',
+    );
   });
 
   it('documents : DUERP par magasin, lien signé temporaire lié à l’utilisateur, jamais d’URL permanente', async () => {

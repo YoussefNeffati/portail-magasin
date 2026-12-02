@@ -1,4 +1,4 @@
-import type { InterventionService, Permission } from '@portail/shared';
+import type { ContentSpace, InterventionService, Permission } from '@portail/shared';
 
 /**
  * Espaces du portail (navigation du prototype, version 6) : une barre latérale d'espaces, puis
@@ -19,6 +19,8 @@ export interface SpaceTab {
   end?: boolean;
   /** Onglet mis en avant (urgence). */
   alert?: boolean;
+  /** Onglet complémentaire : affiché seulement si un autre onglet de l'espace l'est. */
+  secondary?: boolean;
 }
 
 export interface Space {
@@ -33,6 +35,23 @@ export interface Space {
 }
 
 const DI_VIEW: Permission[] = ['di.view', 'di.own', 'track'];
+
+/** Espace des contenus éditoriaux (`?espace=`) correspondant à chaque espace de navigation. */
+const CONTENT_SPACE_OF: Partial<Record<SpaceKey, ContentSpace>> = {
+  rh: 'HR',
+  juridique: 'LEGAL',
+  technique: 'TECHNICAL',
+  informatique: 'IT',
+  finance: 'FINANCE',
+};
+
+/** Onglet « Procédures » d'un espace : les contenus de cet espace, lisibles par tous. */
+const proceduresTab = (space: ContentSpace): SpaceTab => ({
+  to: `/contenus?espace=${space}`,
+  label: 'Procédures',
+  permissions: [],
+  secondary: true,
+});
 
 function interventionTabs(service: InterventionService): SpaceTab[] {
   return [
@@ -83,6 +102,7 @@ export const SPACES: readonly Space[] = [
         permissions: ['hr.inspection.declare'],
       },
       { to: '/rh/statistiques', label: 'Statistiques', permissions: ['hr.sanction.stats'] },
+      proceduresTab('HR'),
     ],
   },
   {
@@ -108,6 +128,7 @@ export const SPACES: readonly Space[] = [
         label: 'Commission de sécurité',
         permissions: ['legal.declare', 'legal.view', 'legal.edit', 'legal.analytics'],
       },
+      proceduresTab('LEGAL'),
     ],
   },
   {
@@ -123,6 +144,7 @@ export const SPACES: readonly Space[] = [
         permissions: ['presta.edit', 'di.view'],
       },
       { to: '/referentiels/inventaire', label: 'Inventaire', permissions: ['inv.view'] },
+      proceduresTab('TECHNICAL'),
     ],
   },
   {
@@ -130,7 +152,7 @@ export const SPACES: readonly Space[] = [
     label: 'Informatique',
     name: 'Informatique',
     description: 'Caisses, postes, réseau',
-    tabs: interventionTabs('IT'),
+    tabs: [...interventionTabs('IT'), proceduresTab('IT')],
   },
   {
     key: 'finance',
@@ -157,6 +179,7 @@ export const SPACES: readonly Space[] = [
         label: 'Modèle d’audit',
         permissions: ['finance.audit.model.edit'],
       },
+      proceduresTab('FINANCE'),
     ],
   },
   {
@@ -253,6 +276,12 @@ export function spaceForPath(pathname: string, search: string): SpaceKey | null 
     pathname.startsWith('/referentiels/inventaire')
   )
     return 'technique';
+  if (first === 'contenus') {
+    // Liste filtrée (`?espace=HR`) ou page d'un espace (`/contenus/HR/embauche`).
+    const espace = new URLSearchParams(search).get('espace') ?? pathname.split('/')[2];
+    const key = Object.entries(CONTENT_SPACE_OF).find(([, space]) => space === espace)?.[0];
+    if (key) return key as SpaceKey;
+  }
   if (
     [
       'contenus',

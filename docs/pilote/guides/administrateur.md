@@ -12,6 +12,7 @@
 | Lire le journal d'audit                                                               | « Journal »                                                                                                                             |
 | Régler les paramètres (seuils, boîtes d'envoi, destinataires, listes)                 | « Paramètres », « Paramètres finance », « Paramètres RH », « Paramètres notifications »                                                 |
 | Vérifier que les alertes arrivent                                                     | « Paramètres notifications », puis « Envoyer une alerte de test »                                                                       |
+| Créer les pages de contenu attendues (titres seuls, à rédiger par chaque service)     | « Documents », puis « Procédures », puis « Créer l'arborescence ». Sans effet sur les pages existantes                                  |
 | Préparer le pilote                                                                    | `apps/api/scripts/pilote-verifier.ts` (exploitation), voir `docs/pilote/plan-pilote.md`                                                 |
 
 En cas d'incident : `docs/exploitation/runbook.md`.
