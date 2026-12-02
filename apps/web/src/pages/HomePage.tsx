@@ -19,10 +19,19 @@ interface Shortcut {
   detail: string;
   space: SpaceKey;
   permissions: Permission[];
+  alert?: boolean;
 }
 
 /** Actions rapides : affichées selon les droits (le serveur décide de toute façon). */
 const QUICK_ACTIONS: readonly Shortcut[] = [
+  {
+    to: '/interventions/panne-bloquante?service=TECHNICAL',
+    label: 'Panne bloquante',
+    detail: 'Sécurité, magasin fermé, perte de froid : alerte immédiate',
+    space: 'technique',
+    permissions: ['di.create'],
+    alert: true,
+  },
   {
     to: '/interventions/nouvelle?service=TECHNICAL',
     label: 'Demande d’intervention technique',
@@ -105,7 +114,10 @@ export function HomePage() {
         <ul className="quick-tiles">
           {QUICK_ACTIONS.filter(allowed).map((item) => (
             <li key={item.to}>
-              <Link className={`quick-tile space-${item.space}`} to={item.to}>
+              <Link
+                className={`quick-tile space-${item.space}${item.alert ? ' alert' : ''}`}
+                to={item.to}
+              >
                 <span className="tile-icon">
                   <SpaceIcon name={item.space} size={22} />
                 </span>

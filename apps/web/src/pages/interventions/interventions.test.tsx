@@ -129,6 +129,48 @@ describe('création depuis un compte magasin', () => {
     expect(screen.queryByText('Montant HT')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Envoyer un message' })).toBeInTheDocument();
   });
+
+  it('panne bloquante : marche à suivre, urgence fixée, alerte envoyée', async () => {
+    const { calls } = mockApi({
+      'GET /auth/session': activeSession({
+        kind: 'STORE_ACCOUNT',
+        role: 'STORE',
+        permissions: ['di.create', 'di.own', 'di.comment'],
+      }),
+      'GET /settings/interventions': { body: SETTINGS },
+      'GET /notifications': { body: { items: [], unread: 0 } },
+      'GET /stores?status=active&limit=1': { body: { items: [] } },
+      'POST /interventions': {
+        status: 201,
+        body: (({ events: _events, attachments: _attachments, ...summary }) => summary)(
+          detail({ urgency: 'BLOCKING' }),
+        ),
+      },
+      [`GET /interventions/${ID}`]: { body: detail({ urgency: 'BLOCKING' }) },
+    });
+    renderAt('/interventions/panne-bloquante?service=TECHNICAL');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Panne bloquante' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Que faire ?' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '112' })).toHaveAttribute('href', 'tel:112');
+    // Urgence fixée : pas de choix proposé.
+    expect(screen.queryByRole('group', { name: 'Urgence' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Photos/)).toHaveAccessibleName(/3 au maximum/);
+
+    await screen.findByRole('option', { name: 'Froid' });
+    await userEvent.selectOptions(screen.getByLabelText('Type de panne'), 'Froid');
+    await userEvent.type(
+      screen.getByLabelText('Description de la panne'),
+      'Chambre froide en panne',
+    );
+    await userEvent.type(screen.getByLabelText('Prénom'), 'Prénom');
+    await userEvent.type(screen.getByLabelText('Nom'), 'Fictif');
+    await userEvent.type(screen.getByLabelText(/Fonction/), 'Adjoint');
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer l’alerte immédiatement' }));
+
+    await screen.findByText(/Demande 26FP090000100001 enregistrée/);
+    const post = calls.find((call) => call.method === 'POST' && call.path === '/interventions');
+    expect(post?.body).toMatchObject({ service: 'TECHNICAL', urgency: 'BLOCKING' });
+  });
 });
 
 describe('liste', () => {

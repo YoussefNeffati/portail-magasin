@@ -1821,3 +1821,63 @@ details summary {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Panne bloquante : marche à suivre et mise en avant (prototype, version 6). */
+.blocking-guide {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid #fca5a5;
+  border-left: 6px solid #b91c1c;
+  border-radius: var(--radius);
+  background: #fef2f2;
+  color: #450a0a;
+}
+
+.blocking-guide h2 {
+  margin-top: 0;
+  color: #991b1b;
+}
+
+.blocking-guide ol {
+  margin: 0 0 var(--space-2);
+  padding-left: 1.25rem;
+}
+
+.blocking-guide a {
+  color: #991b1b;
+  font-weight: 700;
+}
+
+.quick-tile.alert {
+  border-left-color: #b91c1c;
+  background: #fef2f2;
+}
+
+.quick-tile.alert .tile-icon {
+  background: #b91c1c;
+  color: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .blocking-guide,
+  :root:not([data-theme='light']) .quick-tile.alert {
+    background: #3b1111;
+    color: #fee2e2;
+  }
+
+  :root:not([data-theme='light']) .blocking-guide h2,
+  :root:not([data-theme='light']) .blocking-guide a {
+    color: #fca5a5;
+  }
+}
+
+:root[data-theme='dark'] .blocking-guide,
+:root[data-theme='dark'] .quick-tile.alert {
+  background: #3b1111;
+  color: #fee2e2;
+}
+
+:root[data-theme='dark'] .blocking-guide h2,
+:root[data-theme='dark'] .blocking-guide a {
+  color: #fca5a5;
+}

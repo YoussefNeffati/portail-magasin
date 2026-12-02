@@ -9,7 +9,7 @@ import {
   type Urgency,
 } from '@portail/shared';
 import { useState, type SubmitEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiClientError, api, errorMessage } from '../../api/client';
 import { useAuth } from '../../auth/auth-context';
 import { Alert } from '../../components/Alert';
@@ -20,8 +20,16 @@ import { storeLabel, type StoreOption } from '../../components/stores';
 import { formatBytes, preparePhoto } from '../../utils/images';
 import { useInterventionSettings } from './useInterventionSettings';
 
-/** Déclaration d'une panne, pensée d'abord pour le téléphone du magasin. */
-export function InterventionCreatePage() {
+/** Photos par demande : 6 en temps normal, 3 pour une panne bloquante (envoi rapide). */
+const MAX_PHOTOS = 6;
+const MAX_BLOCKING_PHOTOS = 3;
+
+/**
+ * Déclaration d'une panne, pensée d'abord pour le téléphone du magasin. Variante « panne
+ * bloquante » (prototype, version 6) : urgence fixée, marche à suivre affichée, formulaire court,
+ * alerte immédiate du service et du MR (côté serveur).
+ */
+export function InterventionCreatePage({ blocking = false }: { blocking?: boolean }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const { data: settings } = useInterventionSettings();
@@ -32,7 +40,8 @@ export function InterventionCreatePage() {
     searchParams.get('service') === 'IT' ? 'IT' : 'TECHNICAL',
   );
   const [breakdownType, setBreakdownType] = useState('');
-  const [urgency, setUrgency] = useState<Urgency>('STANDARD');
+  const [urgency, setUrgency] = useState<Urgency>(blocking ? 'BLOCKING' : 'STANDARD');
+  const maxPhotos = blocking ? MAX_BLOCKING_PHOTOS : MAX_PHOTOS;
   const [description, setDescription] = useState('');
   const [comment, setComment] = useState('');
   const [declarant, setDeclarant] = useState(EMPTY_DECLARANT);
@@ -55,7 +64,7 @@ export function InterventionCreatePage() {
     const prepared = await Promise.all(
       [...files].map((file) => preparePhoto(file, settings.photoMaxBytes)),
     );
-    setPhotos((current) => [...current, ...prepared].slice(0, 6));
+    setPhotos((current) => [...current, ...prepared].slice(0, maxPhotos));
     setProgress(undefined);
   }
 
@@ -94,7 +103,33 @@ export function InterventionCreatePage() {
 
   return (
     <section aria-labelledby="titre-nouvelle-demande" className="page page-narrow">
-      <h1 id="titre-nouvelle-demande">Nouvelle demande d’intervention</h1>
+      <h1 id="titre-nouvelle-demande">
+        {blocking ? 'Panne bloquante' : 'Nouvelle demande d’intervention'}
+      </h1>
+      {blocking && (
+        <div className="blocking-guide" role="note" aria-labelledby="titre-que-faire">
+          <h2 id="titre-que-faire">Que faire ?</h2>
+          <ol>
+            <li>
+              <b>Protégez les personnes.</b> En cas de danger (incendie, fumée, fuite de gaz,
+              blessé), appelez d’abord les secours : <a href="tel:112">112</a>.
+            </li>
+            <li>
+              <b>Limitez les dégâts</b> si c’est sans risque : produits frais à l’abri en cas de
+              perte de froid, zone fermée au public si nécessaire.
+            </li>
+            <li>
+              <b>Envoyez ce formulaire</b> : le service concerné et votre MR sont alertés
+              immédiatement, par mail.
+            </li>
+          </ol>
+          <p className="hint">
+            Panne bloquante : sécurité des personnes, magasin qui ne peut pas ouvrir, perte de
+            froid. Pour toute autre panne, faites une{' '}
+            <Link to={`/interventions/nouvelle?service=${service}`}>demande d’intervention</Link>.
+          </p>
+        </div>
+      )}
       <form className="card form" onSubmit={(event) => void handleSubmit(event)} noValidate>
         {error && <Alert tone="error">{typeof error === 'string' ? error : error.message}</Alert>}
         {!isStore && (
@@ -147,28 +182,30 @@ export function InterventionCreatePage() {
             <p className="field-error">{fieldError('breakdownType')}</p>
           )}
         </div>
-        <fieldset className="fieldset">
-          <legend>Urgence</legend>
-          {URGENCIES.map((value) => (
-            <label key={value} className="checkbox">
-              <input
-                type="radio"
-                name="urgence"
-                checked={urgency === value}
-                onChange={() => {
-                  setUrgency(value);
-                }}
-              />
-              <span>
-                {URGENCY_LABELS[value]}
-                {URGENCY_HINTS[value] && (
-                  <span className="hint block"> {URGENCY_HINTS[value]}</span>
-                )}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        {urgency === 'BLOCKING' && (
+        {!blocking && (
+          <fieldset className="fieldset">
+            <legend>Urgence</legend>
+            {URGENCIES.map((value) => (
+              <label key={value} className="checkbox">
+                <input
+                  type="radio"
+                  name="urgence"
+                  checked={urgency === value}
+                  onChange={() => {
+                    setUrgency(value);
+                  }}
+                />
+                <span>
+                  {URGENCY_LABELS[value]}
+                  {URGENCY_HINTS[value] && (
+                    <span className="hint block"> {URGENCY_HINTS[value]}</span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {!blocking && urgency === 'BLOCKING' && (
           <Alert tone="info">
             Le service sera alerté immédiatement. En cas de danger, appelez d’abord les secours.
           </Alert>
@@ -199,7 +236,7 @@ export function InterventionCreatePage() {
           />
         </div>
         <div className="field">
-          <label htmlFor="di-photos">Photos (facultatif, 6 au maximum)</label>
+          <label htmlFor="di-photos">Photos (facultatif, {String(maxPhotos)} au maximum)</label>
           <input
             id="di-photos"
             type="file"
@@ -241,8 +278,12 @@ export function InterventionCreatePage() {
             {progress}
           </p>
         )}
-        <button type="submit" className="button-primary" disabled={progress !== undefined}>
-          Envoyer la demande
+        <button
+          type="submit"
+          className={blocking ? 'button-primary button-danger' : 'button-primary'}
+          disabled={progress !== undefined}
+        >
+          {blocking ? 'Envoyer l’alerte immédiatement' : 'Envoyer la demande'}
         </button>
       </form>
     </section>

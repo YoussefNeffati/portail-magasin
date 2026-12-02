@@ -38,6 +38,7 @@ describeDb('demandes d’intervention (intégration)', () => {
   let mr: TestClient;
   let admin: TestClient;
   let providerId: string;
+  let mrEmail: string;
 
   const newRequest = (client: TestClient, overrides: Record<string, unknown> = {}) =>
     client.post('/interventions', {
@@ -75,6 +76,7 @@ describeDb('demandes d’intervention (intégration)', () => {
       legalEntityIds: [entity.id],
       managedStoreIds: [storeA.id],
     });
+    mrEmail = mrPerson.email;
     mr = new TestClient(app);
     await mr.loginFully(mrPerson.email, TEST_PASSWORD);
     const provider = await prisma.provider.create({
@@ -106,6 +108,12 @@ describeDb('demandes d’intervention (intégration)', () => {
     // Panne bloquante : notification et mail immédiats au service.
     await app.services.outbox.processDue();
     expect(mailbox.sent.some((mail) => mail.subject.includes('Panne bloquante'))).toBe(true);
+    // Le MR du magasin est alerté aussi (prototype, version 6).
+    expect(
+      mailbox.sent.some(
+        (mail) => mail.to.includes(mrEmail) && mail.subject.includes('Panne bloquante'),
+      ),
+    ).toBe(true);
 
     expect(
       (await tech.post(`/interventions/${id}/qualification`, { decision: 'REFUSE' })).statusCode,
