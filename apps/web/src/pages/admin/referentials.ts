@@ -20,7 +20,7 @@ export function useReferentials() {
 }
 
 /** Profils limités à une entité (docs/03 règle 11 ; hypothèse pour la consultation, B5). */
-export const SINGLE_ENTITY_ROLES: readonly Role[] = ['MRDR', 'HQ_CONSULT'];
+export const SINGLE_ENTITY_ROLES: readonly Role[] = ['MRDR'];
 export const SPACE_LIMITED: readonly Role[] = [
   'HQ_HR',
   'HQ_LEGAL',

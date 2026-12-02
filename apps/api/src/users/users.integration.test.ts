@@ -88,6 +88,21 @@ describeDb('administration des comptes (intégration)', () => {
       expect(response.statusCode).toBe(409);
     });
 
+    it('siège en consultation : une ou les deux entités (B7)', async () => {
+      const base = { kind: 'PERSON', firstName: 'Prénom', lastName: 'Fictif', role: 'HQ_CONSULT' };
+      for (const legalEntityIds of [[entityA.id], [entityA.id, entityB.id]]) {
+        const response = await admin.post('/admin/users', {
+          ...base,
+          email: email('consultation'),
+          legalEntityIds,
+        });
+        expect(response.statusCode).toBe(201);
+        expect(
+          response.json<{ user: { legalEntityIds: string[] } }>().user.legalEntityIds,
+        ).toHaveLength(legalEntityIds.length);
+      }
+    });
+
     it('relie un MR / DR à une fiche de l’organigramme de sa seule entité', async () => {
       const ficheB = await createOrgPerson(prisma, { legalEntityId: entityB.id });
       const ficheA = await createOrgPerson(prisma, { legalEntityId: entityA.id });
