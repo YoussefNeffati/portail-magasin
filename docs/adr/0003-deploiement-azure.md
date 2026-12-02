@@ -78,7 +78,7 @@ suivante). Le retour arrière par échange inverse reste ainsi toujours possible
 | Accès au portail             | URL `*.azurewebsites.net` (HTTPS), restriction par IP si la DSI l'exige | idem    | domaine personnalisé et certificat géré                   |
 | PostgreSQL                   | accès public restreint aux services Azure, authentification Entra seule | idem    | **accès privé** (sous-réseau délégué), aucun accès public |
 | Blob, Key Vault              | accès public, authentification Entra seule                              | idem    | **points de terminaison privés**, accès public désactivé  |
-| Emplacement de préproduction | non (offre de base)                                                     | oui     | oui                                                       |
+| Emplacement de préproduction | non (offre de base)                                                     | oui     | non au départ (profil au plus juste), oui si agrandie     |
 
 ## Conséquences
 
@@ -127,3 +127,19 @@ Décisions du porteur du projet pour déployer dev et prod le même jour (`docs/
 - **Paramètres de l'entreprise** : saisis par `infra/scripts/preparer.sh` dans une copie locale non versionnée
   (`infra/env/<env>.local.bicepparam`) ; `deployer.sh` refuse les valeurs d'exemple. Liaison GitHub et messagerie :
   `configurer-github.sh`, `configurer-messagerie.sh`.
+
+## Révision : prod dimensionnée pour 120 utilisateurs (décembre 2026)
+
+Décision du porteur du projet : la prod passe d'un profil « haute disponibilité » (P1v3 × 2 avec emplacement,
+PostgreSQL General Purpose avec serveur de secours, journaux 365 jours ; environ 600 € par mois) à un profil **au plus
+juste** (environ 80 € par mois) : App Service B2 × 1 sans emplacement, PostgreSQL Burstable B1ms sans haute
+disponibilité, journaux 90 jours. Sont conservés : réseau privé, antivirus, sauvegardes 35 jours géo-redondantes,
+chiffrement, identité managée.
+
+- Raison : environ 120 utilisateurs ; le test de charge (tous connectés en même temps, trois ans d'historique, base de
+  66 Mo) est tenu sur une seule machine.
+- Conséquences acceptées : coupure d'environ une minute à chaque mise en production (hors heures d'ouverture) ; retour
+  arrière par redéploiement (environ 10 minutes) ; en cas de panne du serveur de base, indisponibilité le temps de sa
+  relance par Azure, sans perte de données. À confirmer avec la DSI (F11).
+- Réversible sans migration : les offres se changent dans `infra/env/prod.bicepparam`
+  (`docs/exploitation/deploiement.md`, « Faire grandir la prod »).
