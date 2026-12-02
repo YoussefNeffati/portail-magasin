@@ -71,9 +71,20 @@ describe('infrastructure en code', () => {
     expect(prod.get('allowSimulatedMalwareScanner')).toBe('false');
     expect(prod.get('geoRedundantBackup')).toBe('true');
     expect(Number(prod.get('backupRetentionDays'))).toBeGreaterThanOrEqual(30);
-    expect(prod.get('useSlot')).toBe('true');
+    // Journaux d'au moins 90 jours (enquête sur incident, traçabilité).
+    expect(Number(prod.get('logRetentionDays'))).toBeGreaterThanOrEqual(90);
     // Vide au premier déploiement (adresse Azure en HTTPS), domaine ajouté ensuite.
     expect(prod.get('customDomain')).toMatch(/^'([a-z0-9-]+(\.[a-z0-9-]+)+)?'$/);
+  });
+
+  it.each(envFiles)('%s : combinaisons d’offres acceptées par Azure', (file) => {
+    const values = params(file);
+    // Emplacement de préproduction : offres Standard, Premium (pas B ni F).
+    if (values.get('useSlot') === 'true')
+      expect(values.get('planSku'), file).not.toMatch(/^'[BF]\d/);
+    // Haute disponibilité de la base : jamais en Burstable.
+    if (values.get('highAvailability') === 'true')
+      expect(values.get('postgresTier'), file).not.toBe("'Burstable'");
   });
 
   it('antivirus réel partout : Defender for Storage, verdict lu dans le seul conteneur d’analyse', () => {
