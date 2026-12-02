@@ -143,3 +143,15 @@ chiffrement, identité managée.
   relance par Azure, sans perte de données. À confirmer avec la DSI (F11).
 - Réversible sans migration : les offres se changent dans `infra/env/prod.bicepparam`
   (`docs/exploitation/deploiement.md`, « Faire grandir la prod »).
+
+## Révision : prod sans réseau privé (décembre 2026)
+
+Décision du porteur du projet, pour simplifier la première mise en service (la partie réseau était la seule jamais
+déployée) : `privateNetwork = false` en prod. Ne sont plus créés : réseau virtuel, sous-réseau délégué de la base,
+zones DNS privées, points de terminaison privés, intégration réseau du site.
+
+Protections conservées : PostgreSQL en authentification Entra ID seule (aucun mot de passe), joignable par les seuls
+services Azure (règle « services Azure ») ; stockage sans clé partagée ni accès anonyme ; Key Vault en RBAC ; identité
+managée ; chiffrement ; HTTPS. Risque accepté : la base et le stockage restent exposés sur Internet derrière
+l'authentification Entra, au lieu d'être invisibles. Réversible par un paramètre, sans changement de code. **À valider
+par la DSI et le DPO (F16)**, au regard des dossiers RH et juridiques.
