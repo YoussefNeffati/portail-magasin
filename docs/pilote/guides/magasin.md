@@ -1,5 +1,12 @@
 # Guide : directeur et équipe de magasin
 
+**Se repérer**
+
+- En haut : le magasin connecté (touchez-le pour voir l'adresse), la recherche, les notifications.
+- En bas sur téléphone : **Accueil**, **Suivi** (où en sont vos demandes), **Contacts**, **Documents**.
+- Sur l'accueil : les actions rapides (demande d'intervention technique ou informatique, écart de caisse, déclaration
+  juridique, demande de sanction) et vos espaces. Dans chaque espace, des onglets en haut de page.
+
 **Se connecter**
 
 - **Identifiant** : le Gescode du magasin.

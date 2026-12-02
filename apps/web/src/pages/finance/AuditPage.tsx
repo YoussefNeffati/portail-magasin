@@ -25,7 +25,6 @@ import { useApi } from '../../api/useApi';
 import { useAuth } from '../../auth/auth-context';
 import { Alert } from '../../components/Alert';
 import { useAction } from '../interventions/useAction';
-import { FinanceNav } from './FinanceNav';
 import { formatDay, LEVEL_TONE, today } from './finance-utils';
 import { useRecordRecent } from '../home/recent';
 
@@ -47,7 +46,6 @@ export function AuditPage() {
   if (!data) return <p className="muted">Chargement…</p>;
   return (
     <section aria-labelledby="titre-audit" className="page">
-      <FinanceNav />
       <p>
         <Link to="/finance/audits">← Tous les audits</Link>
       </p>

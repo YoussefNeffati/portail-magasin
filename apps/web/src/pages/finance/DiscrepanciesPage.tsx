@@ -19,7 +19,6 @@ import { Alert } from '../../components/Alert';
 import { StoreSelector } from '../../components/StoreSelector';
 import { storeLabel, type StoreOption } from '../../components/stores';
 import { usePeople } from '../referentials/usePeople';
-import { FinanceNav } from './FinanceNav';
 import { formatDay } from './finance-utils';
 import { useRecordRecent } from '../home/recent';
 
@@ -179,7 +178,6 @@ export function DiscrepanciesPage() {
 
   return (
     <section aria-labelledby="titre-ecarts" className="page">
-      <FinanceNav />
       <div className="page-header">
         <h1 id="titre-ecarts">Écarts de caisse</h1>
         <div className="actions">
@@ -319,7 +317,6 @@ export function DiscrepancyDetailPage() {
   ];
   return (
     <section aria-labelledby="titre-ecart-detail" className="page page-narrow">
-      <FinanceNav />
       <p>
         <Link to="/finance/ecarts">← Tous les écarts</Link>
       </p>
@@ -424,7 +421,6 @@ export function DiscrepancyStatsPage() {
   );
   return (
     <section aria-labelledby="titre-ecarts-stats" className="page">
-      <FinanceNav />
       <div className="page-header">
         <h1 id="titre-ecarts-stats">Écarts de caisse – statistiques</h1>
         <div className="actions">

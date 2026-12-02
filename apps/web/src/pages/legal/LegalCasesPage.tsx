@@ -30,7 +30,6 @@ import { declarantQuery, EMPTY_DECLARANT } from '../../components/declarant';
 import { formatDay } from '../finance/finance-utils';
 import { formatDateTime } from '../interventions/labels';
 import { useAction } from '../interventions/useAction';
-import { LegalNav } from './LegalNav';
 import { useRecordRecent } from '../home/recent';
 
 function statusTone(status: LegalStatus): string {
@@ -96,7 +95,6 @@ export function LegalCasesPage() {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   return (
     <section aria-labelledby="titre-dossiers" className="page">
-      <LegalNav />
       <div className="page-header">
         <h1 id="titre-dossiers">Déclarations juridiques</h1>
         <a
@@ -282,7 +280,6 @@ export function LegalCasePage() {
   if (data.closureReason) rows.push(['Motif', data.closureReason]);
   return (
     <section aria-labelledby="titre-dossier-jur" className="page">
-      <LegalNav />
       <p>
         <Link to="/juridique/dossiers">← Toutes les déclarations</Link>
       </p>
@@ -568,7 +565,6 @@ export function MyLegalCasesPage() {
   const { data, error } = useApi('/legal/my-cases', ownListSchema);
   return (
     <section aria-labelledby="titre-mes-declarations" className="page">
-      <LegalNav />
       <div className="page-header">
         <h1 id="titre-mes-declarations">Mes déclarations</h1>
         <Link className="button-primary button-link" to="/juridique/declarer">
@@ -609,7 +605,6 @@ export function MyLegalCasePage() {
   if (!data) return <p className="muted">Chargement…</p>;
   return (
     <section aria-labelledby="titre-ma-declaration" className="page page-narrow">
-      <LegalNav />
       {created && (
         <Alert tone="success">Déclaration {created} transmise au service juridique.</Alert>
       )}
@@ -691,7 +686,6 @@ export function LegalAnalyticsPage() {
   };
   return (
     <section aria-labelledby="titre-analyses-jur" className="page">
-      <LegalNav />
       <div className="page-header">
         <h1 id="titre-analyses-jur">Analyses juridiques</h1>
         <div className="actions">

@@ -16,7 +16,6 @@ import { useAuth } from '../../auth/auth-context';
 import { Alert } from '../../components/Alert';
 import { StoreSelector } from '../../components/StoreSelector';
 import { storeLabel, type StoreOption } from '../../components/stores';
-import { FinanceNav } from './FinanceNav';
 import { formatDay, LEVEL_TONE, today } from './finance-utils';
 
 /** Audits de magasin : liste (le magasin ne voit que ses audits validés), nouvel audit. */
@@ -37,7 +36,6 @@ export function AuditsPage() {
 
   return (
     <section aria-labelledby="titre-audits" className="page">
-      <FinanceNav />
       <div className="page-header">
         <h1 id="titre-audits">Audits de magasin</h1>
         {!isStore && hasPermission('stats') && (
@@ -221,7 +219,6 @@ export function AuditStatsPage() {
 
   return (
     <section aria-labelledby="titre-audits-stats" className="page">
-      <FinanceNav />
       <div className="page-header">
         <h1 id="titre-audits-stats">Audits – statistiques</h1>
         <div className="actions">

@@ -17,7 +17,6 @@ import { Alert } from '../../components/Alert';
 import { StoreSelector } from '../../components/StoreSelector';
 import { storeLabel, type StoreOption } from '../../components/stores';
 import { useAction } from '../interventions/useAction';
-import { FinanceNav } from './FinanceNav';
 import { formatDay, today } from './finance-utils';
 
 const listSchema = z.object({ items: z.array(safeFundSummarySchema) });
@@ -38,7 +37,6 @@ export function SafeFundsPage() {
 
   return (
     <section aria-labelledby="titre-fonds" className="page">
-      <FinanceNav />
       <div className="page-header">
         <h1 id="titre-fonds">Fonds de coffre</h1>
         <div className="actions">
@@ -246,7 +244,6 @@ export function SafeFundDetailPage() {
 
   return (
     <section aria-labelledby="titre-fonds-detail" className="page page-narrow">
-      <FinanceNav />
       <p>
         <button type="button" className="button-ghost" onClick={() => void navigate(-1)}>
           ← Retour

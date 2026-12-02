@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -34,16 +34,41 @@ describe('coquille et navigation', () => {
   it('affiche l’accueil et masque l’administration sans le droit correspondant', async () => {
     mockApi({ 'GET /auth/session': activeSession() });
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
-    expect(screen.getByText(/profil « Siège – Technique »/)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Comptes' })).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /que souhaitez-vous faire/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Profil « Siège – Technique »/)).toBeInTheDocument();
+    const rail = screen.getByRole('navigation', { name: 'Navigation principale' });
+    // Espaces de la barre latérale selon les droits : RH et Flux financier absents sans droit.
+    expect(within(rail).getByRole('link', { name: 'Accueil' })).toBeInTheDocument();
+    expect(within(rail).queryByRole('link', { name: 'Flux financier' })).not.toBeInTheDocument();
+    cleanup();
+    renderAt('/profil');
+    const tabs = await screen.findByRole('navigation', { name: 'Mon accès' });
+    expect(within(tabs).queryByRole('link', { name: 'Comptes' })).not.toBeInTheDocument();
   });
 
   it('affiche l’administration avec le droit, mais refuse la page sinon', async () => {
     mockApi({ 'GET /auth/session': activeSession({ permissions: ['users.manage'] }) });
+    renderAt('/profil');
+    const tabs = await screen.findByRole('navigation', { name: 'Mon accès' });
+    expect(within(tabs).getByRole('link', { name: 'Comptes' })).toBeInTheDocument();
+    expect(within(tabs).queryByRole('link', { name: 'Journal' })).not.toBeInTheDocument();
+  });
+
+  it('sépare Technique et Informatique : le service suit l’espace choisi', async () => {
+    mockApi({ 'GET /auth/session': activeSession({ permissions: ['di.view', 'di.create'] }) });
     renderAt('/');
-    expect(await screen.findByRole('link', { name: 'Comptes' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Journal' })).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: /que souhaitez-vous faire/ });
+    const rail = screen.getByRole('navigation', { name: 'Navigation principale' });
+    expect(within(rail).getByRole('link', { name: 'Technique' })).toHaveAttribute(
+      'href',
+      '/interventions/nouvelle?service=TECHNICAL',
+    );
+    expect(within(rail).getByRole('link', { name: 'Informatique' })).toHaveAttribute(
+      'href',
+      '/interventions/nouvelle?service=IT',
+    );
   });
 
   it('montre « Accès refusé » en forçant l’URL d’une page sans droit', async () => {
@@ -81,7 +106,9 @@ describe('connexion', () => {
     await userEvent.type(await screen.findByLabelText('Identifiant'), 'personne@example.test');
     await userEvent.type(screen.getByLabelText('Mot de passe'), 'phrase de passe fictive');
     await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
-    expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /que souhaitez-vous faire/ }),
+    ).toBeInTheDocument();
   });
 
   it('compte magasin : Gescode et mot de passe, comme tout le monde', async () => {

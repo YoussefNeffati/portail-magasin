@@ -24,13 +24,20 @@ async function expectAccessible(page: Page, label: string) {
   expect(blocking, label).toEqual([]);
 }
 
-test('accueil, contenus, recherche et documents depuis un compte magasin', async ({ page }) => {
+test('accueil, contenus, recherche et documents depuis un compte magasin', async ({
+  page,
+  isMobile,
+}) => {
+  // Barre latérale sur ordinateur, barre d'onglets du bas sur téléphone : mêmes libellés.
+  const nav = page.getByRole('navigation', {
+    name: isMobile ? 'Navigation rapide' : 'Navigation principale',
+  });
   await loginStore(page);
   await expect(page.getByRole('heading', { name: 'Actions rapides' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Demander une intervention' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Demande d’intervention technique/ })).toBeVisible();
 
   // Contenu de démonstration : rendu Markdown, puis « consultés récemment » sur l'accueil.
-  await page.getByRole('link', { name: 'Procédures', exact: true }).click();
+  await nav.getByRole('link', { name: 'Documents', exact: true }).click();
   await page.getByRole('link', { name: '[DÉMO] Bienvenue sur le portail' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: '[DÉMO] Bienvenue sur le portail' }),
@@ -39,7 +46,7 @@ test('accueil, contenus, recherche et documents depuis un compte magasin', async
     'href',
     '/contacts-utiles',
   );
-  await page.getByRole('link', { name: 'Accueil', exact: true }).click();
+  await nav.getByRole('link', { name: 'Accueil', exact: true }).click();
   await expect(
     page
       .getByRole('region', { name: 'Consultés récemment' })
@@ -54,7 +61,11 @@ test('accueil, contenus, recherche et documents depuis un compte magasin', async
   await expect(page.getByRole('heading', { name: 'Procédures et fiches' })).toBeVisible();
 
   // DUERP du magasin : lien temporaire signé.
-  await page.getByRole('link', { name: 'Documents', exact: true }).click();
+  await nav.getByRole('link', { name: 'Documents', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Ressources' })
+    .getByRole('link', { name: 'Documents', exact: true })
+    .click();
   const download = page.waitForResponse((response) => response.url().includes('/download?'));
   await page.getByRole('button', { name: /Ouvrir le DUERP/ }).click();
   const response = await download;
@@ -68,8 +79,8 @@ test('accessibilité : audit axe des écrans principaux', async ({ page }) => {
   await expectAccessible(page, 'connexion');
 
   await loginStore(page);
-  const screens: [string, string][] = [
-    ['/', 'Accueil'],
+  const screens: [string, string | RegExp][] = [
+    ['/', /que souhaitez-vous faire/],
     ['/contenus', 'Procédures et fiches'],
     ['/contenus/GENERAL/demo-bienvenue', '[DÉMO] Bienvenue sur le portail'],
     ['/documentation', 'Documents'],
@@ -79,6 +90,7 @@ test('accessibilité : audit axe des écrans principaux', async ({ page }) => {
     ['/tableau-de-bord', 'Tableau de bord'],
     ['/recherche?q=demo', 'Recherche : « demo »'],
     ['/interventions', 'Demandes d’intervention'],
+    ['/mes-suivis', 'Suivi'],
   ];
   for (const [path, title] of screens) {
     await page.goto(path);

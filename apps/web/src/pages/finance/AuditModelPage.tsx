@@ -14,7 +14,6 @@ import { z } from 'zod';
 import { ApiClientError, api, errorMessage } from '../../api/client';
 import { useApi } from '../../api/useApi';
 import { Alert } from '../../components/Alert';
-import { FinanceNav } from './FinanceNav';
 
 const listSchema = z.object({ items: z.array(auditModelSchema) });
 
@@ -53,7 +52,6 @@ export function AuditModelPage() {
   const current = data.items[0];
   return (
     <section aria-labelledby="titre-modele" className="page">
-      <FinanceNav />
       <h1 id="titre-modele">Modèle d’audit</h1>
       <p className="muted">
         Publier crée une nouvelle version. Les audits déjà commencés ou validés conservent la copie
