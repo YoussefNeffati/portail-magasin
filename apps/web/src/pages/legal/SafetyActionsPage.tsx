@@ -16,7 +16,6 @@ import { StoreSelector } from '../../components/StoreSelector';
 import { storeLabel, type StoreOption } from '../../components/stores';
 import { formatDay, today } from '../finance/finance-utils';
 import { useAction } from '../interventions/useAction';
-import { LegalNav } from './LegalNav';
 
 const listSchema = z.object({ items: z.array(safetyActionSchema) });
 
@@ -31,7 +30,6 @@ export function SafetyActionsPage() {
   const { run, busy, message } = useAction(reload);
   return (
     <section aria-labelledby="titre-commission" className="page">
-      <LegalNav />
       <h1 id="titre-commission">Commission de sécurité</h1>
       {canCreate && <NewAction onDone={reload} />}
       {isStore && canUpdate && (

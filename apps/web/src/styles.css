@@ -1305,3 +1305,519 @@ details summary {
   text-align: center;
   font-size: 0.95rem;
 }
+
+/* ─── Navigation par espaces (prototype, version 6) ───────────────────────────────────────── */
+/* Couleur de chaque espace : --space (trait, icône active), --space-soft (fond), --space-ink (texte). */
+:root {
+  --rail-bg: #0b1b2e;
+  --rail-on: #1d3557;
+  --rail-ink: #cbd5e1;
+  --rail-width: 88px;
+  --tabbar-height: 64px;
+}
+
+.space-rh {
+  --space: #0284c7;
+  --space-soft: #e0f2fe;
+  --space-ink: #075985;
+}
+.space-juridique {
+  --space: #7c3aed;
+  --space-soft: #ede9fe;
+  --space-ink: #5b21b6;
+}
+.space-technique {
+  --space: #c2410c;
+  --space-soft: #ffedd5;
+  --space-ink: #9a3412;
+}
+.space-informatique {
+  --space: #2563eb;
+  --space-soft: #dbeafe;
+  --space-ink: #1e3a8a;
+}
+.space-finance {
+  --space: #15803d;
+  --space-soft: #dcfce7;
+  --space-ink: #166534;
+}
+.space-ressources {
+  --space: #0f766e;
+  --space-soft: #ccfbf1;
+  --space-ink: #115e59;
+}
+.space-acces {
+  --space: #475569;
+  --space-soft: #e2e8f0;
+  --space-ink: #334155;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --rail-bg: #0a121c;
+    --rail-on: #1c2b40;
+  }
+  :root:not([data-theme='light']) .space-rh {
+    --space: #38bdf8;
+    --space-soft: #0c2a3d;
+    --space-ink: #7dd3fc;
+  }
+  :root:not([data-theme='light']) .space-juridique {
+    --space: #a78bfa;
+    --space-soft: #2a1f47;
+    --space-ink: #c4b5fd;
+  }
+  :root:not([data-theme='light']) .space-technique {
+    --space: #fb923c;
+    --space-soft: #3b1c08;
+    --space-ink: #fdba74;
+  }
+  :root:not([data-theme='light']) .space-informatique {
+    --space: #60a5fa;
+    --space-soft: #172554;
+    --space-ink: #bfdbfe;
+  }
+  :root:not([data-theme='light']) .space-finance {
+    --space: #4ade80;
+    --space-soft: #0f2e1b;
+    --space-ink: #86efac;
+  }
+  :root:not([data-theme='light']) .space-ressources {
+    --space: #2dd4bf;
+    --space-soft: #0b2e2b;
+    --space-ink: #5eead4;
+  }
+  :root:not([data-theme='light']) .space-acces {
+    --space: #94a3b8;
+    --space-soft: #1e293b;
+    --space-ink: #cbd5e1;
+  }
+}
+
+:root[data-theme='dark'] {
+  --rail-bg: #0a121c;
+  --rail-on: #1c2b40;
+}
+:root[data-theme='dark'] .space-rh {
+  --space: #38bdf8;
+  --space-soft: #0c2a3d;
+  --space-ink: #7dd3fc;
+}
+:root[data-theme='dark'] .space-juridique {
+  --space: #a78bfa;
+  --space-soft: #2a1f47;
+  --space-ink: #c4b5fd;
+}
+:root[data-theme='dark'] .space-technique {
+  --space: #fb923c;
+  --space-soft: #3b1c08;
+  --space-ink: #fdba74;
+}
+:root[data-theme='dark'] .space-informatique {
+  --space: #60a5fa;
+  --space-soft: #172554;
+  --space-ink: #bfdbfe;
+}
+:root[data-theme='dark'] .space-finance {
+  --space: #4ade80;
+  --space-soft: #0f2e1b;
+  --space-ink: #86efac;
+}
+:root[data-theme='dark'] .space-ressources {
+  --space: #2dd4bf;
+  --space-soft: #0b2e2b;
+  --space-ink: #5eead4;
+}
+:root[data-theme='dark'] .space-acces {
+  --space: #94a3b8;
+  --space-soft: #1e293b;
+  --space-ink: #cbd5e1;
+}
+
+/* Barre latérale (ordinateur et tablette en paysage). */
+.rail {
+  display: none;
+}
+
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: var(--space-2);
+  border-radius: 10px;
+  background: #075985;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.875rem;
+}
+
+.confidential {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  display: none;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+}
+
+/* Magasin du compte magasin, en haut de chaque page. */
+.store-chip {
+  position: relative;
+  min-width: 0;
+}
+
+.store-chip-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-size);
+  max-width: 100%;
+  padding: 0 var(--space-3);
+  border: 1px solid #0284c7;
+  border-radius: 12px;
+  background: #e0f2fe;
+  color: #075985;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.store-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.store-chip-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(320px, 90vw);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(16 24 40 / 14%);
+}
+
+.store-chip-menu p {
+  margin: 0 0 var(--space-3);
+}
+
+/* Onglets de l'espace, en haut de chaque page de l'espace. */
+.space-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-1);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--space);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  scrollbar-width: thin;
+}
+
+.space-tabs-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  padding: 0 var(--space-3);
+  color: var(--space-ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.space-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-size);
+  padding: 0 var(--space-3);
+  border-radius: 8px;
+  color: var(--color-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.space-tab:hover {
+  background: var(--space-soft);
+}
+
+.space-tab.on {
+  background: var(--space-soft);
+  color: var(--space-ink);
+  font-weight: 650;
+}
+
+.space-tab.alert {
+  color: #b91c1c;
+  font-weight: 650;
+}
+
+/* Barre d'onglets du téléphone. */
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: space-around;
+  padding: 6px 8px max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.tabbar a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap-size);
+  padding-top: 4px;
+  border-radius: 10px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.tabbar a[aria-current='page'] {
+  color: var(--color-primary);
+  font-weight: 650;
+}
+
+.shell.with-rail {
+  padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 54rem) {
+  .shell.with-rail {
+    padding-bottom: 0;
+    padding-left: var(--rail-width);
+  }
+
+  .tabbar {
+    display: none;
+  }
+
+  .rail {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    width: var(--rail-width);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 14px 7px max(14px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    background: var(--rail-bg);
+  }
+
+  .rail-item {
+    flex: none;
+    width: 74px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 0 7px;
+    border-radius: 12px;
+    color: var(--rail-ink);
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .rail-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    color: var(--space-soft, #fff);
+  }
+
+  .rail-item.home .rail-icon {
+    color: #fff;
+  }
+
+  .rail-item:hover {
+    background: rgb(255 255 255 / 7%);
+    color: #fff;
+  }
+
+  .rail-item.on {
+    background: var(--rail-on);
+    color: #fff;
+    font-weight: 650;
+  }
+
+  .rail-item.on .rail-icon {
+    background: var(--space, #0284c7);
+    color: #fff;
+  }
+
+  .rail-item:focus-visible {
+    outline-color: #fff;
+  }
+
+  .rail-spacer {
+    flex: 1 0 8px;
+  }
+
+  .confidential {
+    display: inline;
+    margin-left: auto;
+  }
+}
+
+/* Accueil : bonjour, actions rapides, espaces, colonnes. */
+.home-hello h1 {
+  margin-bottom: var(--space-1);
+}
+
+.home-heading {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 1.05rem;
+}
+
+.quick-tiles,
+.space-tiles,
+.hub-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+
+.space-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  margin-bottom: var(--space-4);
+}
+
+.quick-tile,
+.space-tile,
+.hub-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  height: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--space);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.quick-tile:hover,
+.space-tile:hover,
+.hub-link:hover {
+  background: var(--space-soft);
+}
+
+.quick-tile b,
+.space-tile b {
+  display: block;
+}
+
+.quick-tile small,
+.space-tile small {
+  display: block;
+  color: var(--color-muted);
+}
+
+.tile-icon,
+.hub-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--space-soft);
+  color: var(--space-ink);
+}
+
+.home-cols {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.home-side {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+@media (min-width: 64rem) {
+  .home-cols {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.hub-list {
+  max-width: 40rem;
+}
+
+/* Barre du haut sur téléphone : marque et actions sur la 1re ligne, magasin puis recherche dessous. */
+@media (max-width: 53.99rem) {
+  .shell.with-rail .app-header .brand {
+    order: 1;
+    margin-right: auto;
+  }
+
+  .shell.with-rail .app-header .notifications,
+  .shell.with-rail .app-header > .icon-button {
+    order: 2;
+  }
+
+  .shell.with-rail .app-header .store-chip {
+    order: 3;
+    width: 100%;
+  }
+
+  .shell.with-rail .app-header .store-chip-button {
+    width: 100%;
+  }
+
+  .shell.with-rail .app-header .global-search {
+    order: 4;
+    width: 100%;
+  }
+
+  .shell.with-rail .app-header .global-search input {
+    width: 100%;
+  }
+}
+
+/* Nom du portail masqué à l'écran une fois connecté (logo seul), gardé pour l'accessibilité. */
+.shell.with-rail .app-header .brand-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

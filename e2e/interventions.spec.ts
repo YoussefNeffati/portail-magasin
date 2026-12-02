@@ -28,12 +28,12 @@ test('demande d’intervention : création en magasin, qualification, traitement
   // 1. Le magasin déclare une panne, avec photo prise depuis l'appareil.
   const store = await browser.newPage();
   await login(store, STORE, E2E_PASSWORD);
+  // Espace Informatique : la demande s'ouvre avec le service déjà choisi.
   await store
     .getByRole('navigation', { name: 'Navigation principale' })
-    .getByRole('link', { name: 'Interventions', exact: true })
+    .getByRole('link', { name: 'Informatique', exact: true })
     .click();
-  await store.getByRole('link', { name: 'Nouvelle demande' }).click();
-  await store.getByLabel('Service', { exact: true }).selectOption('IT');
+  await expect(store.getByLabel('Service', { exact: true })).toHaveValue('IT');
   await store.getByLabel('Type de panne').selectOption({ index: 1 });
   await store.getByRole('radio', { name: /^Urgent/ }).check();
   await store.getByLabel('Description de la panne').fill('Caisse 2 bloquée au démarrage (fictif).');

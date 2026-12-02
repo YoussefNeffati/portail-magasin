@@ -28,7 +28,6 @@ import { declarantQuery, EMPTY_DECLARANT } from '../../components/declarant';
 import { formatDay, today } from '../finance/finance-utils';
 import { formatDateTime } from '../interventions/labels';
 import { useAction } from '../interventions/useAction';
-import { HrNav } from './HrNav';
 import { sanctionTone, useMisconducts } from './hr-utils';
 
 const statusListSchema = z.object({ items: z.array(sanctionStatusItemSchema) });
@@ -52,7 +51,6 @@ export function SanctionsPage() {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   return (
     <section aria-labelledby="titre-sanctions" className="page">
-      <HrNav />
       <div className="page-header">
         <h1 id="titre-sanctions">Demandes de sanction</h1>
         {hasPermission('hr.sanction.create') && (
@@ -159,7 +157,6 @@ export function SanctionStatusesPage() {
   const { data, error } = useApi('/hr/sanction-statuses', statusListSchema);
   return (
     <section aria-labelledby="titre-mes-demandes" className="page">
-      <HrNav />
       <div className="page-header">
         <h1 id="titre-mes-demandes">Mes demandes de sanction</h1>
         <Link className="button-primary button-link" to="/rh/sanctions/nouvelle">
@@ -202,7 +199,6 @@ export function SanctionPage() {
   const detailed = hasPermission('hr.sanction.view', 'hr.sanction.process');
   return (
     <section aria-labelledby="titre-dossier" className="page">
-      <HrNav />
       {created && <Alert tone="success">Demande {created} envoyée à la RH.</Alert>}
       {detailed ? <SanctionDetailView id={id} /> : <SanctionStatusView id={id} />}
     </section>

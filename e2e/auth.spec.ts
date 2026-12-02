@@ -20,7 +20,7 @@ async function login(page: Page, identifier: string, password: string) {
 }
 
 async function logout(page: Page) {
-  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Connexion' })).toBeVisible();
 }
 
@@ -31,9 +31,14 @@ test('connexion sans double authentification imposée, activation facultative, p
 }) => {
   // Décision de la DSI : aucune double authentification imposée, même à l'administrateur.
   await login(page, ADMIN, E2E_PASSWORD);
-  await expect(page.getByRole('heading', { level: 1, name: 'Accueil' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /que souhaitez-vous faire/ }),
+  ).toBeVisible();
   // Elle reste proposée depuis « Mon compte ».
-  await page.getByRole('link', { name: 'Mon compte' }).click();
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Mon accès' })
+    .click();
   await expect(page.getByText('Recommandée.')).toBeVisible();
   await page.getByRole('link', { name: 'Activer' }).click();
   await expect(
@@ -53,8 +58,16 @@ test('connexion sans double authentification imposée, activation facultative, p
     page.getByRole('list', { name: 'Vos codes de secours :' }).getByRole('listitem'),
   ).toHaveCount(10);
   await page.getByRole('link', { name: 'Continuer' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Accueil' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Comptes' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /que souhaitez-vous faire/ }),
+  ).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Mon accès' })
+    .click();
+  await expect(
+    page.getByRole('navigation', { name: 'Mon accès' }).getByRole('link', { name: 'Comptes' }),
+  ).toBeVisible();
 
   await logout(page);
   // Sans session, une page protégée renvoie à la connexion.
@@ -69,8 +82,17 @@ test('connexion sans double authentification imposée, activation facultative, p
   await expect(page.getByRole('alert')).toContainText('Code incorrect.');
   await page.getByLabel('Code à 6 chiffres').fill(totp(manualKey, 1));
   await page.getByRole('button', { name: 'Valider' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Accueil' })).toBeVisible();
-  await page.getByRole('link', { name: 'Journal' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /que souhaitez-vous faire/ }),
+  ).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Mon accès' })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Mon accès' })
+    .getByRole('link', { name: 'Journal' })
+    .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Journal d’audit' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Entrées du journal' })).toContainText(
     'auth.mfa.verify',
@@ -113,7 +135,9 @@ test('réinitialisation du mot de passe par lien à usage unique', async ({ page
   await login(page, MR, E2E_PASSWORD);
   await expect(page.getByRole('alert')).toContainText('Identifiant ou mot de passe incorrect.');
   await login(page, MR, newPassword);
-  await expect(page.getByRole('heading', { level: 1, name: 'Accueil' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /que souhaitez-vous faire/ }),
+  ).toBeVisible();
   await logout(page);
 });
 

@@ -15,7 +15,7 @@ import {
   type Urgency,
 } from '@portail/shared';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { useApi } from '../../api/useApi';
 import { useAuth } from '../../auth/auth-context';
@@ -53,7 +53,14 @@ export function InterventionsPage() {
     DEFAULT_FILTERS,
     savedFiltersSchema,
   );
-  const { statuses, banner, service, urgency, sort } = saved;
+  // Espace Technique ou Informatique : le service vient de l'adresse (?service=), sinon du filtre mémorisé.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const fromUrl = searchParams.get('service');
+  const { statuses, banner, urgency, sort } = saved;
+  const service: InterventionService | '' =
+    fromUrl && (INTERVENTION_SERVICES as readonly string[]).includes(fromUrl)
+      ? (fromUrl as InterventionService)
+      : saved.service;
   const setStatuses = (value: InterventionStatus[]) => {
     setSaved({ ...saved, statuses: value });
   };
@@ -62,6 +69,14 @@ export function InterventionsPage() {
   };
   const setService = (value: InterventionService | '') => {
     setSaved({ ...saved, service: value });
+    setSearchParams(
+      (params) => {
+        if (value) params.set('service', value);
+        else params.delete('service');
+        return params;
+      },
+      { replace: true },
+    );
   };
   const setUrgency = (value: Urgency | '') => {
     setSaved({ ...saved, urgency: value });

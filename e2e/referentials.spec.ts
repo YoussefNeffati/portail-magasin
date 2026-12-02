@@ -14,7 +14,14 @@ test('import de l’inventaire : modèle, prévisualisation, confirmation, puis 
   await page.getByLabel('Mot de passe', { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole('button', { name: 'Se connecter' }).click();
 
-  await page.getByRole('link', { name: 'Référentiels' }).click();
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Mon accès' })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Mon accès' })
+    .getByRole('link', { name: 'Référentiels' })
+    .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Magasins' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Magasins' }).getByRole('listitem')).toHaveCount(12);
   await page

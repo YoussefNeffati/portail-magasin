@@ -90,6 +90,14 @@ seule fois, si `SEED_DEMO_PASSWORD` est vide, le mot de passe commun des comptes
   accès au module. Matrice des transitions : `packages/shared/src/legal.ts`.
 - Hypothèses appliquées : `docs/06-questions-ouvertes.md`, E3 et E10 à E14.
 
+## Navigation
+
+Reprise de la version 6 du prototype (`apps/web/src/layout/`) : barre latérale des espaces (RH, Juridique,
+Technique, Informatique, Flux financier, Documents, Mon accès), onglets de l'espace en haut de chaque page, barre du
+haut avec le magasin connecté, et barre d'onglets en bas sur téléphone (Accueil, Suivi, Contacts, Documents). Les
+espaces et leurs onglets sont décrits dans `layout/spaces.ts` ; ils ne font que masquer, les droits restent vérifiés
+par le serveur.
+
 ## Contenus et pilotage
 
 - Écrans : `/contenus` (procédures et fiches, éditeur avec aperçu, versions et retour arrière), `/documentation`

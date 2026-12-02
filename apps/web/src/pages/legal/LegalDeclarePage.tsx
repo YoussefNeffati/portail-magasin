@@ -29,7 +29,6 @@ import { StoreSelector } from '../../components/StoreSelector';
 import { storeLabel, type StoreOption } from '../../components/stores';
 import { formatBytes } from '../../utils/images';
 import { today } from '../finance/finance-utils';
-import { LegalNav } from './LegalNav';
 
 const MAX_FILES = 5;
 
@@ -151,7 +150,6 @@ export function LegalDeclarePage() {
 
   return (
     <section aria-labelledby="titre-declaration" className="page page-narrow">
-      <LegalNav />
       <h1 id="titre-declaration">Déclaration juridique</h1>
       <form className="card form" onSubmit={(event) => void submit(event)} noValidate>
         {error && <Alert tone="error">{typeof error === 'string' ? error : error.message}</Alert>}

@@ -9,7 +9,7 @@ import {
   type Urgency,
 } from '@portail/shared';
 import { useState, type SubmitEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { ApiClientError, api, errorMessage } from '../../api/client';
 import { useAuth } from '../../auth/auth-context';
 import { Alert } from '../../components/Alert';
@@ -27,7 +27,10 @@ export function InterventionCreatePage() {
   const { data: settings } = useInterventionSettings();
   const isStore = session?.user.kind === 'STORE_ACCOUNT';
   const [store, setStore] = useState<StoreOption>();
-  const [service, setService] = useState<InterventionService>('TECHNICAL');
+  const [searchParams] = useSearchParams();
+  const [service, setService] = useState<InterventionService>(
+    searchParams.get('service') === 'IT' ? 'IT' : 'TECHNICAL',
+  );
   const [breakdownType, setBreakdownType] = useState('');
   const [urgency, setUrgency] = useState<Urgency>('STANDARD');
   const [description, setDescription] = useState('');

@@ -17,7 +17,6 @@ import { storeLabel, type StoreOption } from '../../components/stores';
 import { formatBytes } from '../../utils/images';
 import { centsToInput } from '../interventions/labels';
 import { formatDay, today } from '../finance/finance-utils';
-import { HrNav } from './HrNav';
 import { useMisconducts } from './hr-utils';
 
 const MAX_FILES = 5;
@@ -118,7 +117,6 @@ export function SanctionCreatePage() {
 
   return (
     <section aria-labelledby="titre-sanction" className="page page-narrow">
-      <HrNav />
       <h1 id="titre-sanction">Demande de sanction</h1>
       <Alert tone="info">
         Données sensibles : indiquez seulement ce qui est utile à la RH. Le détail n’est visible que

@@ -18,7 +18,6 @@ import { storeLabel, type StoreOption } from '../../components/stores';
 import { formatDay, today } from '../finance/finance-utils';
 import { formatDateTime } from '../interventions/labels';
 import { useAction } from '../interventions/useAction';
-import { HrNav } from './HrNav';
 
 const listSchema = z.object({ items: z.array(inspectionSchema) });
 
@@ -68,7 +67,6 @@ export function InspectionCreatePage() {
   if (receipt)
     return (
       <section aria-labelledby="titre-visite" className="page page-narrow">
-        <HrNav />
         <h1 id="titre-visite">Visite déclarée</h1>
         <Alert tone="success">
           Visite {receipt} transmise à la RH, avec copie au chargé RH et au MR.
@@ -78,7 +76,6 @@ export function InspectionCreatePage() {
 
   return (
     <section aria-labelledby="titre-visite" className="page page-narrow">
-      <HrNav />
       <h1 id="titre-visite">Déclarer une visite de l’inspection du travail</h1>
       <form className="card form" onSubmit={submit} noValidate>
         {error && <Alert tone="error">{typeof error === 'string' ? error : error.message}</Alert>}
@@ -164,7 +161,6 @@ export function InspectionsPage() {
   const { data, error } = useApi('/hr/inspections', listSchema);
   return (
     <section aria-labelledby="titre-inspections" className="page">
-      <HrNav />
       <h1 id="titre-inspections">Visites de l’inspection du travail</h1>
       {error && <Alert tone="error">{error}</Alert>}
       {data?.items.length === 0 && <p className="muted">Aucune visite.</p>}
@@ -200,7 +196,6 @@ export function InspectionDetailPage() {
   if (!data) return <p className="muted">Chargement…</p>;
   return (
     <section aria-labelledby="titre-inspection" className="page page-narrow">
-      <HrNav />
       <h1 id="titre-inspection">Visite {data.number}</h1>
       <div className="card">
         <dl className="definition-list">
@@ -335,7 +330,6 @@ export function HrStatsPage() {
   };
   return (
     <section aria-labelledby="titre-rh-stats" className="page">
-      <HrNav />
       <div className="page-header">
         <h1 id="titre-rh-stats">Demandes de sanction – statistiques</h1>
         <div className="actions">

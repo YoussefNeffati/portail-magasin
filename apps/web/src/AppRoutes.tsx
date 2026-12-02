@@ -66,6 +66,7 @@ import { NotificationPreferencesPage } from './pages/pilotage/NotificationPrefer
 import { CalendarPage, DashboardPage } from './pages/pilotage/PilotagePages';
 import { SearchPage } from './pages/pilotage/Search';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { MySuiviPage } from './pages/home/MySuiviPage';
 
 export function AppRoutes() {
   return (
@@ -702,6 +703,14 @@ export function AppRoutes() {
           element={
             <RequireAuth>
               <SearchPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="mes-suivis"
+          element={
+            <RequireAuth>
+              <MySuiviPage />
             </RequireAuth>
           }
         />

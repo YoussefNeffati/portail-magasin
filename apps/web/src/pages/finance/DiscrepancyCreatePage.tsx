@@ -17,7 +17,6 @@ import { EMPTY_DECLARANT } from '../../components/declarant';
 import { StoreSelector } from '../../components/StoreSelector';
 import { storeLabel, type StoreOption } from '../../components/stores';
 import { formatBytes } from '../../utils/images';
-import { FinanceNav } from './FinanceNav';
 import { prepareAttachment, toBase64, today } from './finance-utils';
 
 type Receipt = z.infer<typeof discrepancyReceiptSchema>;
@@ -103,7 +102,6 @@ export function DiscrepancyCreatePage() {
   if (receipt) {
     return (
       <section aria-labelledby="titre-ecart-envoye" className="page page-narrow">
-        <FinanceNav />
         <h1 id="titre-ecart-envoye">Écart déclaré</h1>
         <Alert tone="success">
           Écart {receipt.number} ({formatEuros(receipt.amountCents)}) envoyé au service Flux
@@ -131,7 +129,6 @@ export function DiscrepancyCreatePage() {
 
   return (
     <section aria-labelledby="titre-ecart" className="page page-narrow">
-      <FinanceNav />
       <h1 id="titre-ecart">Déclarer un écart de caisse</h1>
       <form className="card form" onSubmit={(event) => void submit(event)} noValidate>
         {error && <Alert tone="error">{typeof error === 'string' ? error : error.message}</Alert>}
