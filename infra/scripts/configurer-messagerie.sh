@@ -3,13 +3,16 @@
 #   1. permission d'application Mail.Send accordée à l'identité managée de l'environnement ;
 #   2. affiche la commande Exchange Online qui la limite aux boîtes du portail (F2) : sans elle,
 #      l'identité pourrait écrire au nom de n'importe quelle boîte de l'entreprise.
-# Usage : ./infra/scripts/configurer-messagerie.sh <dev|recette|prod> <groupe_de_ressources>
+# Usage : ./infra/scripts/configurer-messagerie.sh <dev|recette|prod> <groupe_de_ressources> [--infos]
 # Droits : « Privileged Role Administrator » (ou administrateur général) pour l'étape 1,
 # administrateur Exchange pour l'étape 2.
+# --infos : lecture seule ; affiche l'ID d'application et les deux opérations à transmettre à
+# l'administrateur du tenant (prestataire) quand c'est lui qui les réalise.
 set -euo pipefail
 
 ENV="${1:?environnement attendu : dev, recette ou prod}"
 RG="${2:?groupe de ressources attendu}"
+INFOS="${3:-}"
 GRAPH_APP_ID='00000003-0000-0000-c000-000000000000'
 
 IDENTITY="$(az identity list --resource-group "${RG}" --query "[?ends_with(name, '-id')] | [0]" -o json)"
@@ -19,6 +22,31 @@ IDENTITY="$(az identity list --resource-group "${RG}" --query "[?ends_with(name,
 }
 PRINCIPAL="$(jq -r .principalId <<<"${IDENTITY}")"
 CLIENT_ID="$(jq -r .clientId <<<"${IDENTITY}")"
+SITE="$(az webapp list --resource-group "${RG}" --query "[?ends_with(name, '-app')].name | [0]" -o tsv)"
+SENDERS="$(az webapp config appsettings list --resource-group "${RG}" --name "${SITE}" \
+  --query "[?name=='GRAPH_ALLOWED_SENDERS'].value | [0]" -o tsv)"
+
+if [ "${INFOS}" = "--infos" ]; then
+  cat <<EOF
+== À transmettre à l'administrateur du tenant (${ENV})
+Identité managée de l'application : $(jq -r .name <<<"${IDENTITY}") (site ${SITE})
+ID d'application (client ID)      : ${CLIENT_ID}
+ID d'objet du principal de service : ${PRINCIPAL}
+Tenant                            : $(az account show --query tenantId -o tsv)
+Boîtes d'envoi du portail         : ${SENDERS}
+
+Opérations demandées :
+1. Accorder à ce principal de service la permission d'application Microsoft Graph « Mail.Send »
+   (identité managée : aucun secret ni certificat).
+2. Exchange Online : limiter cette application aux seules boîtes ci-dessus, par exemple
+     New-ApplicationAccessPolicy -AppId ${CLIENT_ID} -PolicyScopeGroupId <groupe contenant ces boîtes> -AccessRight RestrictAccess -Description "Portail magasin ${ENV}"
+     Test-ApplicationAccessPolicy -AppId ${CLIENT_ID} -Identity <une boîte du portail>   # Granted
+     Test-ApplicationAccessPolicy -AppId ${CLIENT_ID} -Identity <une autre boîte>        # Denied
+   ou l'équivalent « RBAC for Applications » d'Exchange avec ce même ID d'application.
+EOF
+  exit 0
+fi
+
 GRAPH_SP="$(az ad sp show --id "${GRAPH_APP_ID}" --query id -o tsv)"
 ROLE="$(az ad sp show --id "${GRAPH_APP_ID}" --query "appRoles[?value=='Mail.Send'].id | [0]" -o tsv)"
 
@@ -36,10 +64,6 @@ else
       '{principalId: $p, resourceId: $r, appRoleId: $a}')" --output none
   echo "  accordée"
 fi
-
-SENDERS="$(az webapp config appsettings list --resource-group "${RG}" \
-  --name "$(az webapp list --resource-group "${RG}" --query "[?ends_with(name, '-app')].name | [0]" -o tsv)" \
-  --query "[?name=='GRAPH_ALLOWED_SENDERS'].value | [0]" -o tsv)"
 
 cat <<EOF
 
