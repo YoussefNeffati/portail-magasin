@@ -34,6 +34,11 @@ interface LoggedError {
   stack?: string;
 }
 
+/** Code technique d'erreur : identifiant court (P2002, ECONNREFUSED, 23505), jamais une valeur. */
+function errorCodeOf(code: unknown): code is string {
+  return typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code);
+}
+
 /**
  * Sérialiseurs des journaux (revue de sécurité 2026-12, LOG-1 et LOG-2) : la requête est réduite
  * à sa méthode, son chemin et sa route ; une erreur Prisma ne journalise ni son message ni sa pile,
@@ -53,6 +58,9 @@ export const LOG_SERIALIZERS = {
     return {
       type: error.name,
       code: error.code,
+      // « *.code » est masqué (codes d'accès) : le code technique d'erreur (P1000, ECONNREFUSED…)
+      // reste lisible sous ce nom, seulement s'il a la forme d'un identifiant.
+      ...(errorCodeOf(error.code) ? { errorCode: error.code } : {}),
       message: fromDatabase ? '[message de la base masqué]' : error.message,
       ...(fromDatabase ? {} : { stack: error.stack }),
     };
