@@ -32,7 +32,10 @@ verrous, secrets potentiellement présents dans l'état). Ce besoin n'existe pas
   stocké dans GitHub.
 - Une identité par environnement, avec des droits limités à son groupe de ressources.
 - **Environnements GitHub** `dev`, `recette` et `prod`. `recette` et `prod` exigent l'**approbation d'une personne
-  désignée** : l'approbation est tracée dans l'historique des déploiements.
+  désignée** : l'approbation est tracée dans l'historique des déploiements. **Révisé (F17)** : le dépôt de
+  l'entreprise est privé, au forfait gratuit, où ces environnements ne sont pas disponibles. Identifiants en
+  variables du dépôt préfixées (`DEV_…`, `PROD_…`), prod sur **lancement manuel** depuis `main` ; l'identité fédérée
+  de la prod n'accepte que la branche `main`.
 - **Un seul artefact** est construit par version et promu tel quel de `dev` à `prod`. Ce qui a été testé est
   exactement ce qui part en production.
 
@@ -96,7 +99,7 @@ Pour un processus d'évolution simple, la chaîne courante n'a plus que deux env
 
 - **dev** : données fictives, déployé à chaque fusion et, avant fusion, pour l'aperçu d'une PR (étiquette
   `apercu-dev`). Sa base est rechargée automatiquement quand elle diverge de la version déployée ;
-- **prod** : après approbation, par l'emplacement de préproduction (migrations, contrôle de santé, échange). Cet
+- **prod** : sur lancement manuel (F17), par l'emplacement de préproduction (migrations, contrôle de santé, échange). Cet
   emplacement couvre l'essentiel du rôle de répétition de la recette, et le retour arrière reste un échange.
 
 La **recette** reste possible sans changer l'infrastructure (`infra/env/recette.bicepparam` est conservé) : elle
@@ -105,7 +108,7 @@ recette, elle redevient une étape systématique.
 
 Conséquences :
 
-- une seule approbation (prod) au lieu de deux, et un environnement de moins à financer et superviser ;
+- une seule mise en production manuelle (prod) au lieu de deux étapes, et un environnement de moins à financer et superviser ;
 - les essais prévus « en recette » (restauration, alerte, charge) se font, à défaut, sur la production avant la
   première donnée réelle ;
 - dev peut être effacé à tout moment : on n'y garde rien d'utile.

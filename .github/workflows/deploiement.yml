@@ -4,11 +4,12 @@ name: Déploiement
 # - un seul artefact construit par version, promu tel quel de dev à prod ;
 # - dev : automatique à chaque fusion sur main, une fois la CI verte (une PR peut aussi y être
 #   déployée avant fusion : apercu.yml) ;
-# - prod : approbation d'une personne désignée (environnement GitHub protégé), tracée dans
-#   l'historique des déploiements ;
+# - prod : uniquement sur lancement manuel (« Run workflow », case « production »), depuis main ;
+#   pas d'environnement GitHub protégé (indisponible sur un dépôt privé au forfait gratuit) :
+#   le lancement est tracé dans l'historique d'Actions ;
 # - recette : facultative (lancement manuel, case « recette ») si la DSI l'exige ;
 # - connexion à Azure par fédération OIDC : aucun secret stocké dans GitHub. Les identifiants
-#   (client, locataire, abonnement) sont des variables d'environnement GitHub, pas des secrets.
+#   (client, locataire, abonnement) sont des variables du dépôt (DEV_…, PROD_…), pas des secrets.
 
 on:
   workflow_run:
@@ -23,6 +24,10 @@ on:
         default: false
       recette:
         description: Passer par la recette (facultative) avant la prod
+        type: boolean
+        default: false
+      production:
+        description: Mettre en production après dev (même artefact)
         type: boolean
         default: false
 
@@ -68,6 +73,7 @@ jobs:
     uses: ./.github/workflows/deployer-environnement.yml
     with:
       environment: dev
+      variables: DEV
       artifact: portail-${{ github.event.workflow_run.head_sha || github.sha }}
       reset_demo: ${{ github.event_name == 'workflow_dispatch' && inputs.reinitialiser_dev }}
     permissions:
@@ -75,27 +81,31 @@ jobs:
       id-token: write
 
   recette:
-    name: Déploiement recette (facultatif, approbation)
+    name: Déploiement recette (facultatif)
     needs: dev
     if: github.event_name == 'workflow_dispatch' && inputs.recette
     uses: ./.github/workflows/deployer-environnement.yml
     with:
       environment: recette
+      variables: RECETTE
       artifact: portail-${{ github.event.workflow_run.head_sha || github.sha }}
     permissions:
       contents: read
       id-token: write
 
   prod:
-    name: Déploiement prod (approbation)
+    name: Déploiement prod (lancement manuel)
     needs: [dev, recette]
-    # Après dev ; après la recette seulement si elle a été demandée.
+    # Seulement sur lancement manuel depuis main avec la case « production » ; après dev, et après
+    # la recette si elle a été demandée.
     if: >-
-      !cancelled() && needs.dev.result == 'success' &&
+      !cancelled() && github.event_name == 'workflow_dispatch' && inputs.production &&
+      github.ref == 'refs/heads/main' && needs.dev.result == 'success' &&
       (needs.recette.result == 'success' || needs.recette.result == 'skipped')
     uses: ./.github/workflows/deployer-environnement.yml
     with:
       environment: prod
+      variables: PROD
       artifact: portail-${{ github.event.workflow_run.head_sha || github.sha }}
     permissions:
       contents: read

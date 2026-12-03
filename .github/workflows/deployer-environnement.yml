@@ -1,14 +1,20 @@
 name: Déployer un environnement
 
-# Appelé par deploiement.yml. L'environnement GitHub porte :
-# - les règles de protection (relecteurs obligatoires pour recette et prod) ;
-# - les variables AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, AZURE_RESOURCE_GROUP,
-#   AZURE_WEBAPP_NAME, PORTAIL_URL (identifiants, pas des secrets).
+# Appelé par deploiement.yml et apercu.yml. Sans « environnements » GitHub (indisponibles sur un
+# dépôt privé avec le forfait gratuit) : les identifiants sont des variables du dépôt, préfixées
+# par l'environnement (DEV_, RECETTE_, PROD_) : AZURE_CLIENT_ID, AZURE_TENANT_ID,
+# AZURE_SUBSCRIPTION_ID, AZURE_RESOURCE_GROUP, AZURE_WEBAPP_NAME, PORTAIL_URL (identifiants, pas des
+# secrets ; posées par infra/scripts/configurer-github.sh). La prod n'est déployée que sur
+# lancement manuel (deploiement.yml) ; Azure n'accepte que les jobs de la branche main pour la prod.
 
 on:
   workflow_call:
     inputs:
       environment:
+        type: string
+        required: true
+      # Préfixe des variables du dépôt : DEV, RECETTE ou PROD.
+      variables:
         type: string
         required: true
       artifact:
@@ -32,10 +38,27 @@ jobs:
     concurrency:
       group: environnement-${{ inputs.environment }}
       cancel-in-progress: false
-    environment:
-      name: ${{ inputs.environment }}
-      url: ${{ vars.PORTAIL_URL }}
+    env:
+      AZURE_CLIENT_ID: ${{ vars[format('{0}_AZURE_CLIENT_ID', inputs.variables)] }}
+      AZURE_TENANT_ID: ${{ vars[format('{0}_AZURE_TENANT_ID', inputs.variables)] }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars[format('{0}_AZURE_SUBSCRIPTION_ID', inputs.variables)] }}
+      RG: ${{ vars[format('{0}_AZURE_RESOURCE_GROUP', inputs.variables)] }}
+      SITE: ${{ vars[format('{0}_AZURE_WEBAPP_NAME', inputs.variables)] }}
+      PORTAIL_URL: ${{ vars[format('{0}_PORTAIL_URL', inputs.variables)] }}
     steps:
+      - name: Variables de l'environnement présentes
+        env:
+          PREFIX: ${{ inputs.variables }}
+        run: |
+          missing=0
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID RG SITE PORTAIL_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Variable du dépôt manquante pour ${PREFIX} (${name}) : lancer infra/scripts/configurer-github.sh."
+              missing=1
+            fi
+          done
+          exit "${missing}"
+
       - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v7
@@ -45,24 +68,18 @@ jobs:
       - name: Connexion à Azure (fédération OIDC, sans secret)
         uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
 
       # Réinitialisation demandée : lue au démarrage par scripts/demarrage.mjs (refusée hors dev).
       - name: Demander la réinitialisation de la base dev
         if: inputs.reset_demo && inputs.environment == 'dev'
-        env:
-          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
-          SITE: ${{ vars.AZURE_WEBAPP_NAME }}
         run: az webapp config appsettings set --resource-group "${RG}" --name "${SITE}" --settings DEMO_RESET_ON_START=true --output none
 
       # Avec un emplacement de préproduction : déploiement, migrations au démarrage, contrôle de
       # santé, puis échange. Sans emplacement (dev) : déploiement direct et contrôle de santé.
       - name: Déployer l'artefact
-        env:
-          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
-          SITE: ${{ vars.AZURE_WEBAPP_NAME }}
         run: |
           if az webapp deployment slot list --resource-group "${RG}" --name "${SITE}" --query "[?name=='preprod']" -o tsv | grep -q .; then
             az webapp deploy --resource-group "${RG}" --name "${SITE}" --slot preprod --src-path artifact.zip --type zip
@@ -74,16 +91,10 @@ jobs:
 
       - name: Contrôle de santé (HTTPS)
         run: ./infra/scripts/verifier-sante.sh "${PORTAIL_URL#https://}"
-        env:
-          PORTAIL_URL: ${{ vars.PORTAIL_URL }}
 
       # Toujours retirée, même en cas d'échec : sinon chaque redémarrage effacerait la base dev.
       - name: Retirer la demande de réinitialisation
         if: always() && inputs.reset_demo && inputs.environment == 'dev'
-        env:
-          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
-          SITE: ${{ vars.AZURE_WEBAPP_NAME }}
-          PORTAIL_URL: ${{ vars.PORTAIL_URL }}
         run: |
           az webapp config appsettings delete --resource-group "${RG}" --name "${SITE}" --setting-names DEMO_RESET_ON_START --output none
           ./infra/scripts/verifier-sante.sh "${PORTAIL_URL#https://}"
@@ -92,5 +103,5 @@ jobs:
         run: |
           {
             echo "### ${{ inputs.environment }} : ${{ inputs.artifact }}"
-            echo "Approuvé et lancé par ${{ github.actor }} ; adresse ${{ vars.PORTAIL_URL }}."
+            echo "Lancé par ${{ github.actor }} ; adresse ${PORTAIL_URL}."
           } >> "${GITHUB_STEP_SUMMARY}"

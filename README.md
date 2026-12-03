@@ -140,8 +140,8 @@ par le serveur.
 - Première mise en service en une journée, pas à pas : `docs/exploitation/jour-j.md` (`preparer.sh`,
   `deployer.sh`, `configurer-messagerie.sh`, `configurer-github.sh` dans `infra/scripts/`).
 - Antivirus des pièces jointes : Microsoft Defender for Storage (activé par l'infrastructure).
-- Processus d'évolution : PR, puis **aperçu sur dev** (étiquette `apercu-dev`), fusion, puis `prod` sur approbation
-  tracée (`.github/workflows/apercu.yml`, `deploiement.yml`). Recette facultative, sur demande. Version (commit)
+- Processus d'évolution : PR, puis **aperçu sur dev** (étiquette `apercu-dev`), fusion, puis `prod` sur lancement
+  manuel (« Run workflow », case « production ») (`.github/workflows/apercu.yml`, `deploiement.yml`). Recette facultative, sur demande. Version (commit)
   affichée en pied de page.
 - Bandeau « DÉMO » hors production (`APP_ENVIRONMENT`).
 - Premier administrateur et entités juridiques : commande d'initialisation `apps/api/dist/initialiser.js`, à usage

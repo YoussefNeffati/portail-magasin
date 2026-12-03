@@ -53,6 +53,7 @@ jobs:
     uses: ./.github/workflows/deployer-environnement.yml
     with:
       environment: dev
+      variables: DEV
       artifact: apercu-${{ github.event.pull_request.head.sha }}
     permissions:
       contents: read

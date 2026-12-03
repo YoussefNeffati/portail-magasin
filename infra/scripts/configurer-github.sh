@@ -2,11 +2,14 @@
 # Relie la chaîne de déploiement GitHub à un environnement Azure, sans aucun secret
 # (docs/exploitation/jour-j.md). À lancer après le premier deployer.sh de l'environnement :
 #   1. application Entra « portail-<env>-deploiement » et son principal de service ;
-#   2. identité fédérée : seuls les jobs de l'environnement GitHub <env> du dépôt l'obtiennent
-#      (sujet repo:<organisation>/<dépôt>:environment:<env>) ;
+#   2. identités fédérées : seuls les jobs de la branche main du dépôt l'obtiennent (sujet
+#      repo:<organisation>/<dépôt>:ref:refs/heads/main), plus, pour dev seulement, les aperçus de
+#      pull request (sujet repo:<organisation>/<dépôt>:pull_request) ;
 #   3. rôle « Contributeur » sur le seul site App Service de l'environnement ;
-#   4. environnement GitHub et ses variables (identifiants, pas des secrets) : posés avec gh s'il
-#      est connecté, sinon affichés pour une saisie dans GitHub.
+#   4. variables du dépôt préfixées par l'environnement (DEV_…, PROD_… : identifiants, pas des
+#      secrets) : posées avec gh s'il est connecté, sinon affichées pour une saisie dans GitHub.
+# Pas d'« environnement » GitHub : indisponible sur un dépôt privé au forfait gratuit. La prod
+# n'est déployée que sur lancement manuel (deploiement.yml, case « production »).
 # Usage : ./infra/scripts/configurer-github.sh <dev|recette|prod> <groupe_de_ressources> <organisation/dépôt>
 # Droits : créer une application Entra (« Application Developer ») et attribuer un rôle sur le
 # groupe (« User Access Administrator »).
@@ -20,6 +23,7 @@ REPO="${3:?dépôt attendu, ex. entreprise/portail-magasin}"
   exit 2
 }
 NAME="portail-${ENV}-deploiement"
+PREFIX="$(tr '[:lower:]' '[:upper:]' <<<"${ENV}")"
 
 SITE="$(az webapp list --resource-group "${RG}" --query "[?ends_with(name, '-app')].name | [0]" -o tsv)"
 [ -n "${SITE}" ] || {
@@ -42,17 +46,21 @@ fi
 SP_ID="$(az ad sp show --id "${APP_ID}" --query id -o tsv 2>/dev/null || true)"
 [ -n "${SP_ID}" ] || SP_ID="$(az ad sp create --id "${APP_ID}" --query id -o tsv)"
 
-echo "== 2. Identité fédérée (GitHub, environnement ${ENV})"
-SUBJECT="repo:${REPO}:environment:${ENV}"
-if az ad app federated-credential list --id "${APP_ID}" --query "[?subject=='${SUBJECT}']" -o tsv | grep -q .; then
-  echo "  déjà présente"
-else
-  az ad app federated-credential create --id "${APP_ID}" --parameters "$(jq -n \
-    --arg name "github-${ENV}" --arg subject "${SUBJECT}" \
-    '{name: $name, issuer: "https://token.actions.githubusercontent.com", subject: $subject, audiences: ["api://AzureADTokenExchange"]}')" \
-    --output none
-  echo "  créée : ${SUBJECT}"
-fi
+echo "== 2. Identités fédérées (GitHub, ${REPO})"
+SUBJECTS=("repo:${REPO}:ref:refs/heads/main")
+[ "${ENV}" = "dev" ] && SUBJECTS+=("repo:${REPO}:pull_request")
+for SUBJECT in "${SUBJECTS[@]}"; do
+  if az ad app federated-credential list --id "${APP_ID}" --query "[?subject=='${SUBJECT}']" -o tsv | grep -q .; then
+    echo "  déjà présente : ${SUBJECT}"
+  else
+    case "${SUBJECT}" in *:pull_request) CRED_NAME="github-${ENV}-apercus" ;; *) CRED_NAME="github-${ENV}-main" ;; esac
+    az ad app federated-credential create --id "${APP_ID}" --parameters "$(jq -n \
+      --arg name "${CRED_NAME}" --arg subject "${SUBJECT}" \
+      '{name: $name, issuer: "https://token.actions.githubusercontent.com", subject: $subject, audiences: ["api://AzureADTokenExchange"]}')" \
+      --output none
+    echo "  créée : ${SUBJECT}"
+  fi
+done
 
 echo "== 3. Rôle Contributeur sur le site ${SITE} uniquement"
 if az role assignment list --assignee "${SP_ID}" --scope "${SITE_ID}" --role Contributor --query "[0].id" -o tsv | grep -q .; then
@@ -63,34 +71,30 @@ else
   echo "  attribué"
 fi
 
-echo "== 4. Environnement GitHub ${ENV} et variables"
+echo "== 4. Variables du dépôt ${PREFIX}_…"
 declare -A VARS=(
-  [AZURE_CLIENT_ID]="${APP_ID}"
-  [AZURE_TENANT_ID]="${TENANT}"
-  [AZURE_SUBSCRIPTION_ID]="${SUBSCRIPTION}"
-  [AZURE_RESOURCE_GROUP]="${RG}"
-  [AZURE_WEBAPP_NAME]="${SITE}"
-  [PORTAIL_URL]="https://${HOST}"
+  ["${PREFIX}_AZURE_CLIENT_ID"]="${APP_ID}"
+  ["${PREFIX}_AZURE_TENANT_ID"]="${TENANT}"
+  ["${PREFIX}_AZURE_SUBSCRIPTION_ID"]="${SUBSCRIPTION}"
+  ["${PREFIX}_AZURE_RESOURCE_GROUP"]="${RG}"
+  ["${PREFIX}_AZURE_WEBAPP_NAME"]="${SITE}"
+  ["${PREFIX}_PORTAIL_URL"]="https://${HOST}"
 )
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-  gh api -X PUT "repos/${REPO}/environments/${ENV}" --silent
   for key in "${!VARS[@]}"; do
-    gh variable set "${key}" --env "${ENV}" --repo "${REPO}" --body "${VARS[${key}]}"
+    gh variable set "${key}" --repo "${REPO}" --body "${VARS[${key}]}"
   done
   echo "  variables posées avec gh"
 else
-  echo "  gh absent ou non connecté : saisir dans GitHub (Settings, Environments, ${ENV}, Variables) :"
-  for key in "${!VARS[@]}"; do printf '    %-22s %s\n' "${key}" "${VARS[${key}]}"; done
+  echo "  gh absent ou non connecté : saisir dans GitHub (Settings, Secrets and variables, Actions, Variables) :"
+  for key in "${!VARS[@]}"; do printf '    %-30s %s\n' "${key}" "${VARS[${key}]}"; done
 fi
 
-cat <<EOF
-
-À faire une fois dans GitHub (Settings, Environments, ${ENV}) :
-EOF
-if [ "${ENV}" = "dev" ]; then
-  echo "  - « Deployment branches » : toutes les branches (aperçus des PR, étiquette apercu-dev)."
+echo
+if [ "${ENV}" = "prod" ]; then
+  echo "Mise en production : GitHub, Actions, « Déploiement », « Run workflow » sur main, case « production »."
+  echo "Seules les personnes qui peuvent écrire dans le dépôt peuvent la lancer : limiter ces accès."
 else
-  echo "  - « Required reviewers » : les personnes qui approuvent une mise en production."
-  echo "  - « Deployment branches » : main uniquement."
+  echo "Déploiement automatique après chaque fusion sur main ; aperçu d'une PR : étiquette apercu-dev."
 fi
 echo "Adresse de l'environnement : https://${HOST}"
