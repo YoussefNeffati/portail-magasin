@@ -46,3 +46,4 @@ param alertEmails = ['exploitation@example.test']
 param logRetentionDays = 90
 param monthlyBudget = 120
 param budgetStartDate = '2026-12-01'
+param budgetEnabled = true

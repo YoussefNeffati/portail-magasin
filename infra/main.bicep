@@ -46,6 +46,8 @@ param alertEmails array
 param logRetentionDays int = 90
 param monthlyBudget int
 param budgetStartDate string
+@description('Budget mensuel avec alertes. Désactivé quand l\'abonnement ne donne pas accès aux coûts (abonnement fourni par un partenaire sans visibilité des coûts) : preparer.sh le détecte.')
+param budgetEnabled bool = true
 
 var prefix = 'portail-${environmentName}'
 var suffix = take(uniqueString(resourceGroup().id), 6)
@@ -178,7 +180,7 @@ module alertes 'modules/alertes.bicep' = {
   }
 }
 
-module budget 'modules/budget.bicep' = {
+module budget 'modules/budget.bicep' = if (budgetEnabled) {
   name: 'budget'
   params: { prefix: prefix, amount: monthlyBudget, emails: alertEmails, startDate: budgetStartDate }
 }

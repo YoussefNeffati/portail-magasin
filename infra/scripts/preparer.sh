@@ -118,6 +118,16 @@ if [ "${ENV}" = "prod" ]; then
   DOMAIN="$(ask customDomain 'Domaine personnalisé (vide : adresse Azure, à ajouter plus tard)' facultatif)"
 fi
 
+# Budget : un abonnement fourni par un partenaire (CSP) peut masquer les coûts au client ; la
+# création du budget échoue alors (« Access to data … is unauthorized »). On le détecte ici.
+BUDGET=true
+if ! az rest --method GET --output none \
+  --url "https://management.azure.com/subscriptions/$(az account show --query id -o tsv)/providers/Microsoft.Consumption/budgets?api-version=2023-05-01" 2>/dev/null; then
+  BUDGET=false
+  echo "  ! Coûts non visibles sur cet abonnement : budget Azure désactivé. Demander au partenaire"
+  echo "    d'activer la visibilité des coûts, ou suivre la facture chez lui, puis relancer preparer.sh."
+fi
+
 # Copie du modèle, lignes « param » remplacées ; le reste (offres, réseau) vient du modèle.
 replace() { sed -E "s|^param $1 = .*$|param $1 = $2|"; }
 replace owner "'${OWNER}'" <"${TEMPLATE}" |
@@ -128,6 +138,7 @@ replace owner "'${OWNER}'" <"${TEMPLATE}" |
   replace graphAllowedSenders "'${ALLOWED}'" |
   replace alertEmails "${ALERTS_BICEP}" |
   replace budgetStartDate "'$(date +%Y-%m-01)'" |
+  replace budgetEnabled "${BUDGET}" |
   replace customDomain "'${DOMAIN}'" >"${LOCAL}.tmp"
 mv "${LOCAL}.tmp" "${LOCAL}"
 if grep -Eq "a-fournir|00000000-0000-0000-0000-000000000000|example\.test" "${LOCAL}"; then
