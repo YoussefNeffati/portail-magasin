@@ -50,17 +50,17 @@ echo "== 2. Identités fédérées (GitHub, ${REPO})"
 # GitHub peut présenter le dépôt sous deux formes : « owner/dépôt » (historique) ou avec les
 # identifiants immuables « owner@<id>/dépôt@<id> » (dépôts récents). Les deux sont déclarées : un
 # dépôt renommé ou recréé sous le même nom n'obtient pas l'accès (identifiants différents).
-PREFIXES=("repo:${REPO}")
+ORIGINS=("repo:${REPO}")
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   IMMUTABLE="$(gh api "repos/${REPO}" --jq '"\(.owner.login)@\(.owner.id)/\(.name)@\(.id)"')"
-  PREFIXES+=("repo:${IMMUTABLE}")
+  ORIGINS+=("repo:${IMMUTABLE}")
 else
   echo "  gh absent ou non connecté : format à identifiants immuables non déclaré (connecter gh, relancer)"
 fi
 SUBJECTS=()
-for PREFIX in "${PREFIXES[@]}"; do
-  SUBJECTS+=("${PREFIX}:ref:refs/heads/main")
-  [ "${ENV}" = "dev" ] && SUBJECTS+=("${PREFIX}:pull_request")
+for ORIGIN in "${ORIGINS[@]}"; do
+  SUBJECTS+=("${ORIGIN}:ref:refs/heads/main")
+  [ "${ENV}" = "dev" ] && SUBJECTS+=("${ORIGIN}:pull_request")
 done
 for SUBJECT in "${SUBJECTS[@]}"; do
   if az ad app federated-credential list --id "${APP_ID}" --query "[?subject=='${SUBJECT}']" -o tsv | grep -q .; then
