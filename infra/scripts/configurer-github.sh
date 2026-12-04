@@ -47,13 +47,27 @@ SP_ID="$(az ad sp show --id "${APP_ID}" --query id -o tsv 2>/dev/null || true)"
 [ -n "${SP_ID}" ] || SP_ID="$(az ad sp create --id "${APP_ID}" --query id -o tsv)"
 
 echo "== 2. Identités fédérées (GitHub, ${REPO})"
-SUBJECTS=("repo:${REPO}:ref:refs/heads/main")
-[ "${ENV}" = "dev" ] && SUBJECTS+=("repo:${REPO}:pull_request")
+# GitHub peut présenter le dépôt sous deux formes : « owner/dépôt » (historique) ou avec les
+# identifiants immuables « owner@<id>/dépôt@<id> » (dépôts récents). Les deux sont déclarées : un
+# dépôt renommé ou recréé sous le même nom n'obtient pas l'accès (identifiants différents).
+PREFIXES=("repo:${REPO}")
+if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+  IMMUTABLE="$(gh api "repos/${REPO}" --jq '"\(.owner.login)@\(.owner.id)/\(.name)@\(.id)"')"
+  PREFIXES+=("repo:${IMMUTABLE}")
+else
+  echo "  gh absent ou non connecté : format à identifiants immuables non déclaré (connecter gh, relancer)"
+fi
+SUBJECTS=()
+for PREFIX in "${PREFIXES[@]}"; do
+  SUBJECTS+=("${PREFIX}:ref:refs/heads/main")
+  [ "${ENV}" = "dev" ] && SUBJECTS+=("${PREFIX}:pull_request")
+done
 for SUBJECT in "${SUBJECTS[@]}"; do
   if az ad app federated-credential list --id "${APP_ID}" --query "[?subject=='${SUBJECT}']" -o tsv | grep -q .; then
     echo "  déjà présente : ${SUBJECT}"
   else
     case "${SUBJECT}" in *:pull_request) CRED_NAME="github-${ENV}-apercus" ;; *) CRED_NAME="github-${ENV}-main" ;; esac
+    case "${SUBJECT}" in repo:*@*) CRED_NAME="${CRED_NAME}-ids" ;; esac
     az ad app federated-credential create --id "${APP_ID}" --parameters "$(jq -n \
       --arg name "${CRED_NAME}" --arg subject "${SUBJECT}" \
       '{name: $name, issuer: "https://token.actions.githubusercontent.com", subject: $subject, audiences: ["api://AzureADTokenExchange"]}')" \
