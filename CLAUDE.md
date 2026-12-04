@@ -26,6 +26,8 @@ Le vocabulaire métier est dans `docs/glossaire.md`. Lisez-le avant de nommer qu
 6. `docs/05-securite-rgpd.md` : exigences non négociables.
 7. `docs/06-questions-ouvertes.md` : ce qui n'est pas tranché. **Ne pas deviner : voir plus bas.**
 8. `docs/07-plan-de-livraison.md` : ordre des phases ; les prompts sont dans `prompts/`.
+9. `docs/exploitation/etat-des-lieux.md` : **état actuel** (déploiements, travail restant, pièges connus). À lire
+   en début de session et à tenir à jour.
 
 ## Stack (décidée)
 
